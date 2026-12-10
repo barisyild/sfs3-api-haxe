@@ -35,6 +35,7 @@ interface ISmartFox {
 	public function dispatchEvent(event:ApiEvent):Void;
 	public function handleHandShake(sobj:ISFSObject):Void;
 	public function handleLogout():Void;
+	public function handleSendError(request:IClientRequest, errorMessage:String):Void;
 
 	public function setJoining(value:Bool):Void;
 	public function setLastJoinedRoom(room:Room):Void;

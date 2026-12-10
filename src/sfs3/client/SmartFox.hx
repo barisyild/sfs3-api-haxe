@@ -679,7 +679,9 @@ class SmartFox implements ISmartFox implements IDispatchable {
 			// Execute Request logic
 			request.execute(this);
 
-			bitSwarm.send(request.getRequest());
+			var packet = request.getRequest();
+			packet.setClientRequest(request);
+			bitSwarm.send(packet);
 		} catch (problem:SFSValidationException) {
 			var errMsg:String = problem.message;
 
@@ -687,9 +689,18 @@ class SmartFox implements ISmartFox implements IDispatchable {
 				errMsg += "\t" + errorItem + "\n";
 
 			log.warn(errMsg);
+			handleSendError(request, errMsg);
 		} catch (ex:Exception) {
 			log.warn(ex.message, ex);
+			handleSendError(request, ex.message);
 		}
+	}
+
+	public function handleSendError(request:IClientRequest, errorMessage:String):Void {
+		var params = new PlatformStringMap<Dynamic>();
+		params.set(EventParam.Request, request);
+		params.set(EventParam.ErrorMessage, errorMessage);
+		dispatchEvent(new SFSEvent(SFSEvent.SEND_ERROR, params));
 	}
 
 	/**

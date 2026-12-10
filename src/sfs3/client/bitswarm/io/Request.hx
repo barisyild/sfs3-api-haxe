@@ -1,4 +1,5 @@
 package sfs3.client.bitswarm.io;
+import sfs3.client.requests.IClientRequest;
 class Request implements IRequest
 {
     private var cid:Int;
@@ -8,6 +9,7 @@ class Request implements IRequest
     private var encrypted:Bool = false;
     private var raw:Bool = false;
     private var txType:TransportType = TransportType.TCP;
+    private var clientRequest:IClientRequest;
 
     /*
 	 * By default every Request is assumed to use TCP
@@ -87,6 +89,16 @@ class Request implements IRequest
     public function setRaw(value:Bool):Void
     {
         this.raw = value;
+    }
+
+    public function getClientRequest():IClientRequest
+    {
+        return clientRequest;
+    }
+
+    public function setClientRequest(clientRequest:IClientRequest):Void
+    {
+        this.clientRequest = clientRequest;
     }
 
     public function toString():String

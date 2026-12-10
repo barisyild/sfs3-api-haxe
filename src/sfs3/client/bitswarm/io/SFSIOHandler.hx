@@ -148,6 +148,7 @@ class SFSIOHandler extends BaseIOHandler
         catch (ex:Exception)
         {
             log.warn(ex.message, ex);
+            getBitSwarm().getSmartFox().handleSendError(request.getClientRequest(), ex.message);
         }
     }
     #end

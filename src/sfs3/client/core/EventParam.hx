@@ -15,6 +15,7 @@ class EventParam
     public static final Data:String = "data";
     public static final ErrorMessage:String = "errorMessage";
     public static final ErrorCode:String = "errorCode";
+    public static final Request:String = "request";
     public static final TxType:String = "txType";
     public static final DisconnectionReason:String = "disconnectionReason";
 

@@ -1,5 +1,7 @@
 package sfs3.client.bitswarm.io;
 
+import sfs3.client.requests.IClientRequest;
+
 interface IRequest
 {
     public function getControllerId():Int;
@@ -22,4 +24,7 @@ interface IRequest
 
     public function isTcp():Bool;
     public function isUdp():Bool;
+
+    public function getClientRequest():IClientRequest;
+    public function setClientRequest(clientRequest:IClientRequest):Void;
 }

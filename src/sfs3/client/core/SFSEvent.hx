@@ -1745,6 +1745,8 @@ s	 * <p>
 	 */
     public static final MMOITEM_VARIABLES_UPDATE:String = "mmoItemVariablesUpdate";
 
+    public static final SEND_ERROR:String = "sendError";
+
     // ========================================================
 
     /**
