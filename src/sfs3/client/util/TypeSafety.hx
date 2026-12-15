@@ -37,9 +37,10 @@ class TypeSafety {
     public static function checkFloatArray(value:Array<Float>):Void {
         var isFloatArray:Bool;
         #if python
-        isFloatArray = python.Syntax.code("all(isinstance(x, float) for x in {0})", value);
+        // Whole numbers are floats too, as for a single value
+        isFloatArray = python.Syntax.code("all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in {0})", value);
         #elseif (js && !svm)
-        isFloatArray = js.Syntax.code("{0}.every(Number.isFloat)", value);
+        isFloatArray = js.Syntax.code("{0}.every(x => typeof x === 'number')", value);
         #else
         isFloatArray = Lambda.find(#if svm (cast value:Array<Dynamic>) #else value #end, val -> !(val is Float)) == null;
         #end
@@ -163,6 +164,8 @@ class TypeSafety {
     public static function checkLongArray(value:Array<PlatformInt64>):Void {
         #if python
         var isLongArray:Bool = python.Syntax.code("all(isinstance(x, int) for x in {0})", value);
+        #elseif (js && !svm)
+        var isLongArray:Bool = js.Syntax.code("{0}.every(x => typeof x === 'bigint')", value);
         #else
         var isLongArray:Bool = Lambda.find(#if svm (cast value:Array<Dynamic>) #else value #end, val -> !haxe.Int64.isInt64(val)) == null;
         #end
