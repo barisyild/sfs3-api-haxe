@@ -109,7 +109,10 @@ class FlashUdpClient extends BaseUdpSocketClient {
 	}
 
 	private function onIOError(e:IOErrorEvent):Void {
-		handleError(e.text);
+		if (socketState != SocketState.Disconnected) {
+			log.warn("UDP socket error: " + e.text);
+			disconnect(ClientDisconnectionReason.UNKNOWN, e.text);
+		}
 	}
 
 	private function handleError(msg:String):Void {
@@ -225,7 +228,7 @@ rdpTx = new RDPTransport(rdpTxCfg);
 		});
 		rdpTx.setReliableErrorCallback(function() {
 			log.warn("Reliable UDP error!");
-			disconnect(ClientDisconnectionReason.UDP_TIMEOUT, "Reliable error");
+			disconnect(ClientDisconnectionReason.UNSTABLE_UDP_CONNECTION, "Reliable error");
 		});
 		rdpTx.init();
 
@@ -243,6 +246,9 @@ rdpTx = new RDPTransport(rdpTxCfg);
 		timeoutCheckTimer.run = function() {
 			timeoutCheckRunner();
 		};
+
+		// The first check runs at once
+		timeoutCheckRunner();
 	}
 
 	private function startTimer():Void {
@@ -297,7 +303,8 @@ rdpTx = new RDPTransport(rdpTxCfg);
 
 	private function timeoutCheckRunner():Void {
 		try {
-			var elapsed = (haxe.Timer.stamp() - lastUdpPacketTime);
+			// Whole seconds
+			var elapsed = Math.floor(haxe.Timer.stamp() - lastUdpPacketTime);
 
 			if (elapsed > maxUdpIdleSecs) {
 				disconnect(ClientDisconnectionReason.UDP_TIMEOUT, null);

@@ -19,7 +19,8 @@ import sfs3.client.entities.data.PlatformStringMap;
 
 /**
  * TCP client for Node.js using hxnodejs (async, non-blocking).
- * Event-driven like FlashTcpClient; uses Net.Socket and write queue with drain handling.
+ * Event-driven like FlashTcpClient. Net.Socket keeps the packets it can't send at once and sends them in order,
+ * the queue here only holds what is written before the connection is up.
  */
 class NodeTcpClient extends BaseSocketClient {
 	private var outPacketQ:Queue<Bytes>;
@@ -27,7 +28,6 @@ class NodeTcpClient extends BaseSocketClient {
 	private var serverHost:String;
 	private var serverPort:Int;
 	private var cfg:ConfigData;
-	private var writeInProgress:Bool = false;
 
 	public function new(bitSwarm:BitSwarmClient) {
 		super(bitSwarm);
@@ -48,8 +48,10 @@ class NodeTcpClient extends BaseSocketClient {
 			tcpSocket.on("data", onData);
 			tcpSocket.on("close", onClose);
 			tcpSocket.on("error", onError);
-			tcpSocket.on("drain", onDrain);
+			tcpSocket.on("timeout", onConnectTimeout);
+			tcpSocket.setNoDelay(cfg.useTcpNoDelay);
 
+			// Inactivity timeout: until the connection is up it works as a connection timeout
 			if (timeoutMillis > 0)
 				tcpSocket.setTimeout(timeoutMillis);
 		} catch (ex:Dynamic) {
@@ -58,10 +60,18 @@ class NodeTcpClient extends BaseSocketClient {
 	}
 
 	private function onConnect():Void {
+		// The timeout was for the connection only
+		tcpSocket.setTimeout(0);
+
 		socketState = SocketState.Connected;
 		var evt = new SFSocketEvent(SFSocketEvent.Connected);
 		evtDispatcher.dispatchEvent(evt);
-		tryFlushWriteQueue();
+		flushWriteQueue();
+	}
+
+	private function onConnectTimeout():Void {
+		if (socketState == SocketState.Connecting)
+			handleError("Connection timed out");
 	}
 
 	private function onData(chunk:Dynamic):Void {
@@ -95,16 +105,20 @@ class NodeTcpClient extends BaseSocketClient {
 
 	private function onError(err:Dynamic):Void {
 		var msg = (err != null && Reflect.hasField(err, "message")) ? Reflect.field(err, "message") : Std.string(err);
-		handleError(msg);
+
+		// An error on an open connection is a disconnection, only a failed connection attempt is a connection error
+		if (socketState == SocketState.Connected) {
+			log.warn("Node TCP Error: " + msg);
+			disconnect(ClientDisconnectionReason.UNKNOWN, msg);
+		} else if (socketState == SocketState.Connecting)
+			handleError(msg);
 	}
 
-	private function onDrain():Void {
-		writeInProgress = false;
-		tryFlushWriteQueue();
-	}
-
+	/*
+	 * The connection attempt failed
+	 */
 	private function handleError(msg:String):Void {
-		socketState = SocketState.Disconnected;
+		closeSocket();
 		log.warn("Connection to " + serverHost + ":" + serverPort + " failed -- Cause: " + msg);
 		var evt = new SFSocketEvent(SFSocketEvent.Error);
 		evt.getParams().set(EventParam.ErrorMessage, msg);
@@ -138,32 +152,31 @@ class NodeTcpClient extends BaseSocketClient {
 
 	override public function write(data:Bytes, txType:TransportType = null):Void {
 		outPacketQ.push(data);
-		tryFlushWriteQueue();
+		flushWriteQueue();
 	}
 
-	private function tryFlushWriteQueue():Void {
-		if (tcpSocket == null || socketState != SocketState.Connected || writeInProgress)
-			return;
-		var packet:Null<Bytes> = outPacketQ.peek();
-		if (packet == null)
-			return;
-		if (packet.length == 0) {
-			outPacketQ.dequeue();
-			return;
-		}
-		writeInProgress = true;
-		var nodeBuf = Buffer.hxFromBytes(packet);
-		tcpSocket.write(nodeBuf, function(err:Dynamic) {
-			writeInProgress = false;
-			if (err != null) {
-				log.warn("Node TCP Write Error: " + Std.string(err));
-				if (socketState != SocketState.Disconnected)
-					disconnect(ClientDisconnectionReason.UNKNOWN, Std.string(err));
+	/*
+	 * Hands every queued packet to the socket, once each and in the order they were queued.
+	 */
+	private function flushWriteQueue():Void {
+		while (tcpSocket != null && socketState == SocketState.Connected) {
+			var packet:Null<Bytes> = outPacketQ.dequeue();
+			if (packet == null)
 				return;
-			}
-			outPacketQ.dequeue();
-			tryFlushWriteQueue();
-		});
+			if (packet.length == 0)
+				continue;
+
+			tcpSocket.write(Buffer.hxFromBytes(packet), onWritten);
+		}
+	}
+
+	private function onWritten(?err:Dynamic):Void {
+		if (err == null)
+			return;
+
+		log.warn("Node TCP Write Error: " + Std.string(err));
+		if (socketState != SocketState.Disconnected)
+			disconnect(ClientDisconnectionReason.UNKNOWN, Std.string(err));
 	}
 
 	private function closeSocket():Void {

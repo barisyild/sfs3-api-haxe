@@ -44,6 +44,9 @@ class FlashTcpClient extends BaseSocketClient {
 			tcpSocket.addEventListener(IOErrorEvent.IO_ERROR, onIOError);
 			tcpSocket.addEventListener(SecurityErrorEvent.SECURITY_ERROR, onSecurityError);
 
+			if (timeoutMillis > 0)
+				tcpSocket.timeout = timeoutMillis;
+
 			tcpSocket.connect(host, port);
 		} catch (ex:Dynamic) {
 			handleError(Std.string(ex));
@@ -77,15 +80,27 @@ class FlashTcpClient extends BaseSocketClient {
 	}
 
 	private function onIOError(e:IOErrorEvent):Void {
-		handleError(e.text);
+		onSocketError(e.text);
 	}
 
 	private function onSecurityError(e:SecurityErrorEvent):Void {
-		handleError(e.text);
+		onSocketError(e.text);
 	}
 
+	private function onSocketError(msg:String):Void {
+		// An error on an open connection is a disconnection, only a failed connection attempt is a connection error
+		if (socketState == SocketState.Connected) {
+			log.warn("Flash TCP Error: " + msg);
+			disconnect(ClientDisconnectionReason.UNKNOWN, msg);
+		} else if (socketState == SocketState.Connecting)
+			handleError(msg);
+	}
+
+	/*
+	 * The connection attempt failed
+	 */
 	private function handleError(msg:String):Void {
-		socketState = SocketState.Disconnected;
+		closeSocket();
 		log.warn("Connection to " + serverHost + ":" + serverPort + " failed -- Cause: " + msg);
 
 		var evt = new SocketEvent(SocketEvent.Error);
@@ -125,7 +140,7 @@ class FlashTcpClient extends BaseSocketClient {
 	override public function write(data:Bytes, txType:TransportType = null):Void {
 		if (socketState == SocketState.Connected && tcpSocket != null) {
 			try {
-				tcpSocket.writeBytes(data.getData());
+				tcpSocket.writeBytes(data.getData(), 0, data.length);
 				tcpSocket.flush();
 			} catch (ex:Dynamic) {
 				log.warn("Flash TCP Write Error: " + Std.string(ex));

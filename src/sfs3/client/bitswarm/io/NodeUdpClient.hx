@@ -122,7 +122,8 @@ class NodeUdpClient extends BaseUdpSocketClient {
 
 	private function sendRaw(data:Bytes):Void {
 		if (socket == null) return;
-		var buf = Buffer.from(data.getData());
+		// Only the bytes of the packet: the buffer behind it can be longer
+		var buf = Buffer.hxFromBytes(data);
 		socket.send(buf, 0, buf.length, serverPort, serverHost);
 	}
 
@@ -200,7 +201,7 @@ class NodeUdpClient extends BaseUdpSocketClient {
 		});
 		rdpTx.setReliableErrorCallback(function() {
 			log.warn("Reliable UDP error!");
-			disconnect(ClientDisconnectionReason.UDP_TIMEOUT, "Reliable error");
+			disconnect(ClientDisconnectionReason.UNSTABLE_UDP_CONNECTION, "Reliable error");
 		});
 		rdpTx.init();
 
@@ -217,6 +218,9 @@ class NodeUdpClient extends BaseUdpSocketClient {
 		keepAliveTimer.run = function() {
 			timeoutCheckRunner();
 		};
+
+		// The first check runs at once
+		timeoutCheckRunner();
 	}
 
 	private function startTimer():Void {
@@ -270,7 +274,8 @@ class NodeUdpClient extends BaseUdpSocketClient {
 
 	private function timeoutCheckRunner():Void {
 		try {
-			var elapsed = Timer.stamp() - lastUdpPacketTime;
+			// Whole seconds
+			var elapsed = Math.floor(Timer.stamp() - lastUdpPacketTime);
 			if (elapsed > maxUdpIdleSecs) {
 				disconnect(ClientDisconnectionReason.UDP_TIMEOUT, null);
 				return;
