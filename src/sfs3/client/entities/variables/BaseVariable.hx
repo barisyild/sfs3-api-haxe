@@ -9,6 +9,7 @@ import haxe.Int64;
 import haxe.Exception;
 import sfs3.client.entities.data.PlatformInt64;
 import sfs3.client.entities.variables.VariableType;
+import sfs3.client.exceptions.IllegalArgumentException;
 
 class BaseVariable implements Variable
 {
@@ -26,19 +27,50 @@ class BaseVariable implements Variable
 		this.type = type;
 
 		if(value == null && type != VariableType.NULL)
-			throw new Exception("");
+			throw new IllegalArgumentException('Variable "$name": a null value can only be of type NULL');
 		else if(value != null && type == VariableType.NULL)
 		{
+			/*
+			 * No type was given, it is taken from the value.
+			 * A number with decimals becomes a FLOAT: pass VariableType.DOUBLE to send it with full precision.
+			 */
 			if(value is String)
 				this.type = VariableType.STRING;
 			else if(value is Bool)
 				this.type = VariableType.BOOL;
+			else if(isLongValue(value))
+				this.type = VariableType.LONG;
 			else if(value is Int)
 				this.type = VariableType.INT;
 			else if(value is Float)
 				this.type = VariableType.FLOAT;
-			else throw "Undefined Variable Type.";
+			else if(value is ISFSObject)
+				this.type = VariableType.OBJECT;
+			else if(value is ISFSArray)
+				this.type = VariableType.ARRAY;
+			else if(value is SFSVector3)
+				this.type = VariableType.VECTOR3;
+			else if(value is SFSVector2)
+				this.type = VariableType.VECTOR2;
+			else throw new IllegalArgumentException("Unsupported Variable type: " + Std.string(Type.typeof(value)));
 		}
+	}
+
+	/*
+	 * A 64 bit integer, as the target represents it
+	 */
+	private static function isLongValue(value:Dynamic):Bool
+	{
+		#if python
+		// A Python int that doesn't fit in 32 bits
+		var isBigInt:Bool = python.Syntax.code("isinstance({0}, int) and not isinstance({0}, bool) and not (-2147483648 <= {0} <= 2147483647)", value);
+		return isBigInt || Int64.isInt64(value);
+		#elseif (js && !svm)
+		return js.Syntax.code("typeof {0} === 'bigint'", value) || Int64.isInt64(value);
+		#else
+		// Some targets report a plain Int as an Int64 too
+		return Int64.isInt64(value) && !(value is Int);
+		#end
 	}
 
 	public function getName():String return name;
