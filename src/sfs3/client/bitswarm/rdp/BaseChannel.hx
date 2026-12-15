@@ -2,8 +2,7 @@ package sfs3.client.bitswarm.rdp;
 
 import sfs3.client.bitswarm.rdp.data.PacketHeader;
 import sfs3.client.bitswarm.rdp.data.RDPacket;
-import hx.concurrent.atomic.AtomicInt;
-import hx.concurrent.executor.Executor;
+import sfs3.client.entities.data.AtomicInt;
 import haxe.io.Bytes;
 import haxe.io.BytesOutput;
 import sfs3.client.core.Logger;
@@ -39,9 +38,6 @@ abstract class BaseChannel implements Channel {
         return this.outSeqId.incrementAndGet() - 1; // java getAndIncrement equivalent
     }
 
-    public function getThreadPool():Executor {
-        return this.transport.getCfg().threadPool;
-    }
 
     public function providesRTT():Bool {
         return this.isRTTProvider;

@@ -17,9 +17,16 @@ import sfs3.client.entities.Room;
  * that talks to a database or other slow-responding services, you may disrupt the timing of the updates.<br>
  * 
  * To avoid this use the ExtensionAsyncRequest, which will run on a separate virtual thread and don't block the subsequent requests
- * 
+ *
+ * <p>
+ * <b>IMPORTANT NOTE</b>: this request is deprecated and will be removed in the final SFS3 release.
+ * The recommended alternative is to use a regular ExtensionRequest and run the server side logic in a separate thread,
+ * rather than letting the client (less secure) decide which calls must run asynchronously.
+ * Running a command asynchronously in an Extension requires a single line of Java code: <code>getApi().runInSeparateThread(() -> { ... });</code>
+ *
  * @see ExtensionRequest
  */
+@:deprecated("ExtensionAsyncRequest is obsolete. Use the regular ExtensionRequest and run its server-side logic asynchronously instead.")
 @:expose("SFS3.ExtensionAsyncRequest")
 class ExtensionAsyncRequest extends ExtensionRequest
 {

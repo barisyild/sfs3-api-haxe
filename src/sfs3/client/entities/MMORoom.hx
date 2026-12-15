@@ -1,7 +1,7 @@
 package sfs3.client.entities;
 
 import sfs3.client.entities.data.Vec3D;
-import hx.concurrent.collection.SynchronizedMap;
+import sfs3.client.util.concurrent.SynchronizedMap;
 import sfs3.client.exceptions.IllegalArgumentException;
 
 /**

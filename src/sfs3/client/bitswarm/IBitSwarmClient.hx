@@ -2,13 +2,10 @@ package sfs3.client.bitswarm;
 import sfs3.client.core.IDispatchable;
 import sfs3.client.util.NetDebugLevel;
 import sfs3.client.bitswarm.io.ClientCoreConfig;
-import hx.concurrent.executor.Executor;
 
 interface IBitSwarmClient extends IDispatchable
 {
     function init(config:ClientCoreConfig):Void;
-    function getThreadPool():Executor;
-    function getScheduler():Executor;
     function getSmartFox():ISmartFox;
     function getIOHandler():IOHandler;
     function getConfigData():ConfigData;

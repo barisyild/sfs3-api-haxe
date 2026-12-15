@@ -2,8 +2,8 @@ package sfs3.client.entities.managers;
 
 import sfs3.client.ISmartFox;
 import sfs3.client.entities.User;
-import hx.concurrent.collection.SynchronizedMap;
-import hx.concurrent.lock.RLock;
+import sfs3.client.util.concurrent.SynchronizedMap;
+import sfs3.client.util.concurrent.RLock;
 
 /**
  * The <em>SFSUserManager</em> class is the entity in charge of managing the local (client-side) users list.

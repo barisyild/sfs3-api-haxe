@@ -9,6 +9,7 @@ import sfs3.client.core.EventDispatcher;
 import sfs3.client.core.EventParam;
 import sfs3.client.core.IDispatchable;
 import sfs3.client.util.WebServices;
+import sfs3.client.util.Threads;
 import haxe.crypto.Base64;
 import sfs3.client.exceptions.IllegalStateException;
 import sfs3.client.entities.data.PlatformStringMap;
@@ -22,7 +23,9 @@ import sfs3.client.entities.data.PlatformStringMap;
 class CryptoInitializer implements IDispatchable
 {
 	private static final KEY_SESSION_TOKEN:String = "SessToken";
+	private static final KEY_UDP_TOKEN:String = "UdpToken";
 	private static final KEY_BINARY_KEYS:String = "BinKeys";
+	private static final HTTP_TIMEOUT:Int = 5000; // ms
 	
 	private static var TARGET_SERVLET(get, never):String;
 	private static function get_TARGET_SERVLET():String {
@@ -72,21 +75,47 @@ class CryptoInitializer implements IDispatchable
 				req.setHeader("Content-Type", "application/x-www-form-urlencoded");
 				req.setPostData(query);
 				
+				// Only the first outcome counts: response, error or timeout
+				var done = false;
+
 				req.onData = function(data:String) {
+					if (done)
+						return;
+
+					done = true;
 					onHttpResponse(data);
 				};
-				
+
 				req.onError = function(error:String) {
+					if (done)
+						return;
+
+					done = true;
 					onHttpError(error);
 				};
-				
+
+				/*
+				 * Don't wait forever when the HTTPS port of the server is not reachable
+				 */
+				#if (sys && !webassembly && !teavm)
+				req.cnxTimeout = HTTP_TIMEOUT / 1000;
+				#else
+				haxe.Timer.delay(function() {
+					if (done)
+						return;
+
+					done = true;
+					onHttpError("Request timed out");
+				}, HTTP_TIMEOUT);
+				#end
+
 				req.request(true);
 			} catch (ex:Dynamic) {
 				onHttpError(Std.string(ex));
 			}
 		};
 		
-		bitSwarm.getThreadPool().submit(runner);
+		Threads.run(runner);
 	}
 	
 	public function getDispatcher():EventDispatcher
@@ -116,13 +145,15 @@ class CryptoInitializer implements IDispatchable
 			
 			var binKeys = sfso.getByteArray(KEY_BINARY_KEYS);
 			var newToken = sfso.getString(KEY_SESSION_TOKEN);
-			
+			var newUdpToken = sfso.getShortString(KEY_UDP_TOKEN);
+
 			var ck = new CryptoKey(binKeys);
 			storage.setKey(ck);
-			
+
 			var params = new PlatformStringMap<Dynamic>();
 			params.set(EventParam.Success, true);
 			params.set(SysParam.SessionToken, newToken);
+			params.set(SysParam.UdpToken, newUdpToken);
 			
 			dispatcher.dispatchEvent(new CryptoEvent(CryptoEvent.Init, params));
 		}
@@ -134,6 +165,9 @@ class CryptoInitializer implements IDispatchable
 	
 	private function onHttpError(message:String):Void
 	{
+		if (message == null)
+			message = "Unexpected error";
+
 		log.warn("SSL Init Error: " + message);
 		
 		var params = new PlatformStringMap<Dynamic>();

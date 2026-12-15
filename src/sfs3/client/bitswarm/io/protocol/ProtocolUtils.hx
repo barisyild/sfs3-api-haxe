@@ -12,6 +12,10 @@ class ProtocolUtils
 
     public static final CTRL_DATA_BYTE_SIZE:Int = 3;
 
+    // Marks the datagrams exchanged during the UDP handshake, before the RDP transport is up
+    public static final HEADER_MAGIC_BYTE:Int = 0xFF;
+    public static final MAX_UDP_CONN_RETRIES:Int = 3;
+
     public static function encodePacketHeader(packetHeader:PacketHeader):Int
     {
         var headerByte:Int = 0;

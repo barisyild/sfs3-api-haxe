@@ -203,7 +203,7 @@ class SFSIOHandler extends BaseIOHandler
         if (txType == TransportType.TCP)
             byteData = finalizeTCPPacket(packet);
         else
-            byteData = finalizeUDPPacket(packet);
+            byteData = finalizeUDPPacket(packet, request.useMagicByte());
 
         // --- DEBUG -------------------------------------------------------------------------------------------------
         var dbgLvl = getBitSwarm().getNetDebugLevel();
@@ -291,7 +291,7 @@ class SFSIOHandler extends BaseIOHandler
 	 *
 	 * NOTE: RDP packets **CAN** get fragmented but that aspect is already managed by RDP itself
 	 */
-    private function finalizeUDPPacket(packet:RequestPacket):Bytes
+    private function finalizeUDPPacket(packet:RequestPacket, useMagicByte:Bool):Bytes
     {
         var header:PacketHeader = packet.header();
         var outBytes:BytesData = packet.body();
@@ -308,9 +308,13 @@ class SFSIOHandler extends BaseIOHandler
         //--- Prepare the full packet to send -----------------------------------------
         var headerByte:Int = ProtocolUtils.encodePacketHeader(header);
 
-        // Header byte + Payload Size + Data Size
+        // [Magic byte] + Header byte + Data
         var packetBuffer:BytesOutput = new BytesOutput(); //ByteBuffer.allocate(1 + outBytes.length);
         packetBuffer.bigEndian = true;
+
+        if (useMagicByte)
+            packetBuffer.writeByte(ProtocolUtils.HEADER_MAGIC_BYTE);
+
         packetBuffer.writeByte(headerByte);
         packetBuffer.write(Bytes.ofData(outBytes));
 

@@ -19,10 +19,10 @@ class TypeSafety {
         var isBoolArray:Bool;
         #if python
         isBoolArray = python.Syntax.code("all(isinstance(x, bool) for x in {0})", value);
-        #elseif js
+        #elseif (js && !svm)
         isBoolArray = js.Syntax.code("{0}.every(x => typeof x === 'boolean')", value);
         #else
-        isBoolArray = Lambda.find(value, val -> !(val is Bool)) == null;
+        isBoolArray = Lambda.find(#if svm (cast value:Array<Dynamic>) #else value #end, val -> !(val is Bool)) == null;
         #end
         if(!isBoolArray)
             throw new IllegalArgumentException("Array contains non-boolean values.");
@@ -38,10 +38,10 @@ class TypeSafety {
         var isFloatArray:Bool;
         #if python
         isFloatArray = python.Syntax.code("all(isinstance(x, float) for x in {0})", value);
-        #elseif js
+        #elseif (js && !svm)
         isFloatArray = js.Syntax.code("{0}.every(Number.isFloat)", value);
         #else
-        isFloatArray = Lambda.find(value, val -> !(val is Float)) == null;
+        isFloatArray = Lambda.find(#if svm (cast value:Array<Dynamic>) #else value #end, val -> !(val is Float)) == null;
         #end
         if(!isFloatArray)
             throw new IllegalArgumentException("Array contains non-float values.");
@@ -72,10 +72,10 @@ class TypeSafety {
     public static function checkStringArray(value:Array<String>):Void {
         #if python
         var isStringArray:Bool = python.Syntax.code("all(isinstance(x, str) for x in {0})", value);
-        #elseif js
+        #elseif (js && !svm)
         var isStringArray:Bool = js.Syntax.code("{0}.every(x => typeof x === 'string')", value);
         #else
-        var isStringArray:Bool = Lambda.find(value, val -> !(val is String)) == null;
+        var isStringArray:Bool = Lambda.find(#if svm (cast value:Array<Dynamic>) #else value #end, val -> !(val is String)) == null;
         #end
         if(!isStringArray)
             throw new IllegalArgumentException("Array contains non-string values.");
@@ -85,10 +85,10 @@ class TypeSafety {
         // Revise up to 255
         #if python
         var isStringArray:Bool = python.Syntax.code("all(isinstance(x, str) for x in {0})", value);
-        #elseif js
+        #elseif (js && !svm)
         var isStringArray:Bool = js.Syntax.code("{0}.every(x => typeof x === 'string')", value);
         #else
-        var isStringArray:Bool = Lambda.find(value, val -> !(val is String)) == null;
+        var isStringArray:Bool = Lambda.find(#if svm (cast value:Array<Dynamic>) #else value #end, val -> !(val is String)) == null;
         #end
         if(!isStringArray)
             throw new IllegalArgumentException("Array contains non-string values.");
@@ -120,10 +120,10 @@ class TypeSafety {
     public static function checkShortArray(value:Array<Int>):Void {
         #if python
         var isShortArray:Bool = python.Syntax.code("all(isinstance(x, int) and -32768 <= x <= 32767 for x in {0})", value);
-        #elseif js
+        #elseif (js && !svm)
         var isShortArray:Bool = js.Syntax.code("{0}.every(x => Number.isInteger(x) && x >= -32768 && x <= 32767)", value);
         #else
-        var isShortArray:Bool = Lambda.find(value, val -> !(val is Int) || val < -32768 || val > 32767) == null;
+        var isShortArray:Bool = Lambda.find(#if svm (cast value:Array<Dynamic>) #else value #end, val -> !(val is Int) || val < -32768 || val > 32767) == null;
         #end
         if(!isShortArray)
             throw new IllegalArgumentException("Array contains non-short values.");
@@ -139,10 +139,10 @@ class TypeSafety {
         var isIntArray:Bool;
         #if python
         isIntArray = python.Syntax.code("all(isinstance(x, int) for x in {0})", value);
-        #elseif js
+        #elseif (js && !svm)
         isIntArray = js.Syntax.code("{0}.every(Number.isInteger)", value);
         #else
-        isIntArray = Lambda.find(value, val -> !(val is Int)) == null;
+        isIntArray = Lambda.find(#if svm (cast value:Array<Dynamic>) #else value #end, val -> !(val is Int)) == null;
         #end
         if(!isIntArray)
             throw new IllegalArgumentException("Array contains non-integer values.");
@@ -151,7 +151,7 @@ class TypeSafety {
     public static function checkLong(value:PlatformInt64):Void {
         #if python
         var isLong:Bool = python.Syntax.code("isinstance({0}, int)", value);
-        #elseif js
+        #elseif (js && !svm)
         var isLong:Bool = js.Syntax.code("typeof {0} === 'bigint'", value);
         #else
         var isLong:Bool = haxe.Int64.isInt64(value);
@@ -164,7 +164,7 @@ class TypeSafety {
         #if python
         var isLongArray:Bool = python.Syntax.code("all(isinstance(x, int) for x in {0})", value);
         #else
-        var isLongArray:Bool = Lambda.find(value, val -> !haxe.Int64.isInt64(val)) == null;
+        var isLongArray:Bool = Lambda.find(#if svm (cast value:Array<Dynamic>) #else value #end, val -> !haxe.Int64.isInt64(val)) == null;
         #end
         if(!isLongArray)
             throw new IllegalArgumentException("Array contains non-long values.");
@@ -198,7 +198,7 @@ class TypeSafety {
         #if python
         var isVector2Array:Bool = python.Syntax.code("all(isinstance(x, {1}) for x in {0})", value, SFSVector2);
         #else
-        var isVector2Array:Bool = Lambda.find(value, val -> !(val is SFSVector2)) == null;
+        var isVector2Array:Bool = Lambda.find(#if svm (cast value:Array<Dynamic>) #else value #end, val -> !(val is SFSVector2)) == null;
         #end
         if(!isVector2Array)
             throw new IllegalArgumentException("Array contains non-Vector2 values.");
@@ -208,7 +208,7 @@ class TypeSafety {
         #if python
         var isVector3Array:Bool = python.Syntax.code("all(isinstance(x, {1}) for x in {0})", value, SFSVector3);
         #else
-        var isVector3Array:Bool = Lambda.find(value, val -> !(val is SFSVector3)) == null;
+        var isVector3Array:Bool = Lambda.find(#if svm (cast value:Array<Dynamic>) #else value #end, val -> !(val is SFSVector3)) == null;
         #end
         if(!isVector3Array)
             throw new IllegalArgumentException("Array contains non-Vector3 values.");

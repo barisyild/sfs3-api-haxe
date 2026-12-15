@@ -101,10 +101,9 @@ class SFSGlobalUserManager extends SFSUserManager
 		var joined = smartFox.getJoinedRooms();
 		if (joined == null || joined.length == 0)
 		{
-			if (smartFox.getMySelf() != null)
-				return [smartFox.getMySelf()];
-			else
-				return [];
+			// Read once, it can be reset by another thread
+			var me = smartFox.getMySelf();
+			return me != null ? [me] : [];
 		}
 
 		var uniqueUsers = new Set<User>();

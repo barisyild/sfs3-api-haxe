@@ -5,7 +5,7 @@ import sfs3.client.entities.Buddy;
 import sfs3.client.entities.variables.BuddyVariable;
 import sfs3.client.entities.variables.ReservedBuddyVariables;
 import sfs3.client.entities.variables.SFSBuddyVariable;
-import hx.concurrent.collection.SynchronizedMap;
+import sfs3.client.util.concurrent.SynchronizedMap;
 
 /**
  * The <em>SFSBuddyManager</em> class is the entity in charge of managing the current user's <b>Buddy List</b> system.

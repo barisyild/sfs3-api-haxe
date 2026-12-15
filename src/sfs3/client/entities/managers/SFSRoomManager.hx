@@ -7,8 +7,8 @@ import sfs3.client.entities.Room;
 import sfs3.client.entities.SFSRoom;
 import sfs3.client.entities.User;
 import sfs3.client.exceptions.SFSException;
-import hx.concurrent.collection.SynchronizedMap;
-import hx.concurrent.lock.RLock;
+import sfs3.client.util.concurrent.SynchronizedMap;
+import sfs3.client.util.concurrent.RLock;
 
 /**
  * The <em>SFSRoomManager</em> class is the entity in charge of managing the client-side Rooms list.

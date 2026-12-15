@@ -11,6 +11,7 @@ import haxe.Exception;
 import haxe.io.Bytes;
 import sys.net.Host;
 import sys.net.Socket;
+import sfs3.client.util.Threads;
 import sfs3.client.entities.data.Queue;
 import haxe.io.Eof;
 import sfs3.client.entities.data.PlatformStringMap;
@@ -42,7 +43,7 @@ class SysTcpClient extends BaseSocketClient {
 		socketState = SocketState.Connecting;
 
 		var _timeoutMillis = timeoutMillis;
-		threadPool.submit(function():Void {
+		Threads.run(function():Void {
 			doConnect(_timeoutMillis);
 		});
 	}
@@ -60,10 +61,10 @@ class SysTcpClient extends BaseSocketClient {
 			tcpSocket.setTimeout(0);
 			socketState = SocketState.Connected;
 
-			threadPool.submit(function():Void {
+			Threads.run(function():Void {
 				readLoop();
 			});
-			threadPool.submit(function():Void {
+			Threads.run(function():Void {
 				writeLoop();
 			});
 
@@ -127,7 +128,7 @@ class SysTcpClient extends BaseSocketClient {
 
 	/*
 	 * Blocking I/O
-	 * Runs concurrently via Executor thread pool
+	 * Runs on its own thread
 	 */
 	private function readLoop():Void {
 		var readBuff = Bytes.alloc(READ_BUFF_SIZE);
@@ -174,7 +175,7 @@ class SysTcpClient extends BaseSocketClient {
 
 	/*
 	 * Blocking I/O
-	 * Runs concurrently via Executor thread pool
+	 * Runs on its own thread
 	 */
 	private function writeLoop():Void {
 		while (socketState == SocketState.Connected) {

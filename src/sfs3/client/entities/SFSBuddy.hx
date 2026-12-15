@@ -2,7 +2,7 @@ package sfs3.client.entities;
 
 import sfs3.client.entities.data.ISFSArray;
 import sfs3.client.entities.variables.BuddyVariable;
-import hx.concurrent.collection.SynchronizedMap;
+import sfs3.client.util.concurrent.SynchronizedMap;
 import sfs3.client.entities.variables.ReservedBuddyVariables;
 import sfs3.client.entities.variables.SFSBuddyVariable;
 

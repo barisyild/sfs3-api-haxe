@@ -3,7 +3,8 @@ import sfs3.client.entities.data.ISFSObject;
 import sfs3.client.entities.data.SFSObject;
 import sfs3.client.bitswarm.TransportType;
 import sfs3.client.bitswarm.io.IRequest;
-import sfs3.client.bitswarm.io.Request;
+import sfs3.client.bitswarm.io.TcpRequest;
+import sfs3.client.bitswarm.io.UdpRequest;
 import sfs3.client.ISmartFox;
 
 abstract class BaseRequest implements IClientRequest
@@ -173,6 +174,16 @@ abstract class BaseRequest implements IClientRequest
 	 */
     public static final UdpInit:Int = 32;
 
+    /**
+	 * <b>*Private*</b>
+	 */
+    public static final BanUsersFromRoom:Int = 33;
+
+    /**
+	 * <b>*Private*</b>
+	 */
+    public static final UnbanUsersFromRoom:Int = 34;
+
     // --- Buddy List API Requests -------------------------------------------------
 
     /**
@@ -279,6 +290,11 @@ abstract class BaseRequest implements IClientRequest
 	 */
     private var txType:TransportType = TransportType.TCP;
 
+    /**
+	 * <b>*Private*</b>
+	 */
+    private var usesMagicByte:Bool = false;
+
     public function new(id:Int)
     {
         sfso = SFSObject.newInstance();
@@ -313,12 +329,27 @@ abstract class BaseRequest implements IClientRequest
 
     public function getRequest():IRequest
     {
-        var req:IRequest = new Request(targetController, id);
+        var req:IRequest;
+        if (txType == TransportType.TCP)
+            req = new TcpRequest(targetController, id);
+        else
+            req = new UdpRequest(targetController, id, txType);
+
         req.setEncrypted(isEncrypted);
+        req.setUseMagicByte(usesMagicByte);
         req.setContent(sfso);
-        req.setTransport(txType);
 
         return req;
+    }
+
+    public function useMagicByte():Bool
+    {
+        return usesMagicByte;
+    }
+
+    public function setUseMagicByte(value:Bool):Void
+    {
+        usesMagicByte = value;
     }
 
     public function getTargetController():Int

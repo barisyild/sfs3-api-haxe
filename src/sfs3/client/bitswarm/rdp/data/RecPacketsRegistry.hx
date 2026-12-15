@@ -1,6 +1,6 @@
 package sfs3.client.bitswarm.rdp.data;
 
-import hx.concurrent.lock.RLock;
+import sfs3.client.util.concurrent.RLock;
 
 class RecPacketsRegistry {
     private var maxSize:Int = 33;

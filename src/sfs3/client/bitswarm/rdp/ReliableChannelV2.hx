@@ -7,7 +7,7 @@ import sfs3.client.bitswarm.rdp.data.RDPacket;
 import sfs3.client.bitswarm.rdp.data.UDPData;
 import haxe.Timer;
 import haxe.io.BytesInput;
-import hx.concurrent.lock.RLock;
+import sfs3.client.util.concurrent.RLock;
 import sfs3.client.exceptions.IllegalStateException;
 import sfs3.client.core.Logger;
 

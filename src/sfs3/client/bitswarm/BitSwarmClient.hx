@@ -2,8 +2,6 @@ package sfs3.client.bitswarm;
 
 import haxe.Exception;
 import haxe.io.Bytes;
-import hx.concurrent.executor.Executor;
-import hx.concurrent.executor.Schedule;
 import sfs3.client.ConfigData;
 import sfs3.client.ISmartFox;
 import sfs3.client.bitswarm.bbox.BlueBoxClient;
@@ -35,8 +33,6 @@ class BitSwarmClient implements IBitSwarmClient {
 
 	private var ioHandler:IOHandler;
 	private var dispatcher:EventDispatcher;
-	private var threadPool:Executor;
-	private var scheduler:Executor;
 
 	private var tcpClient:BaseSocketClient;
 	private var wsClient:WebSocketClient;
@@ -50,6 +46,9 @@ class BitSwarmClient implements IBitSwarmClient {
 	private var cfgData:ConfigData;
 	private var reconState:ReconnectionState;
 
+	// Counts every UDP init request sent by this client, it is never reset
+	private var totUdpInitCount:Int = 0;
+
 	public function new(smartFox:ISmartFox) {
 		dispatcher = new EventDispatcher(this);
 		controllersById = new Map<Int, IController>();
@@ -60,19 +59,9 @@ class BitSwarmClient implements IBitSwarmClient {
 	}
 
 	public function init(cfg:ClientCoreConfig):Void {
-		this.threadPool = cfg.threadPool;
-		this.scheduler = cfg.scheduler;
 		this.ioHandler = cfg.ioHandler;
 
 		initControllers();
-	}
-
-	public function getThreadPool():Executor {
-		return threadPool;
-	}
-
-	public function getScheduler():Executor {
-		return scheduler;
 	}
 
 	public function addEventListener<T:ApiEvent>(eventType:String, listener:IEventListener<T>):Void {
@@ -149,7 +138,7 @@ class BitSwarmClient implements IBitSwarmClient {
 				throw new Exception("The connection cannot be reused. Please create a new instance");
 		}
 
-		bbClient = new BlueBoxClient(threadPool, scheduler, this);
+		bbClient = new BlueBoxClient(this);
 		bbClient.addEventListener(BlueBoxEvent.Connected, onBBConnect);
 		bbClient.addEventListener(BlueBoxEvent.Disconnected, onBBDisconnect);
 		bbClient.addEventListener(BlueBoxEvent.DataReceived, onBBData);
@@ -206,6 +195,11 @@ class BitSwarmClient implements IBitSwarmClient {
 
 	public function setCryptoKey(cryptoKey:CryptoKey):Void {
 		this.cryptoKey = cryptoKey;
+	}
+
+	public function incTotUdpInitCount():Int {
+		totUdpInitCount++;
+		return totUdpInitCount;
 	}
 
 	/*
@@ -472,6 +466,24 @@ class BitSwarmClient implements IBitSwarmClient {
 	// ---------------------------------------------------------------------------------------
 	// Bubble up to the top
 	private function onCryptoInit(evt:ApiEvent):Void {
+		var success:Bool = cast evt.getParam(EventParam.Success);
+
+		/*
+		 * The connection is not established until the cryptography is ready.
+		 * If it fails we shut down the transport silently, a disconnection event is not expected at connection time
+		 */
+		if (!success) {
+			if (connMode == ConnectionMode.HTTP) {
+				if (bbClient != null) {
+					bbClient.removeAllEventListeners();
+
+					if (bbClient.isConnected())
+						bbClient.disconnect(ClientDisconnectionReason.UNKNOWN, null);
+				}
+			} else if (hasActiveSocketClient())
+				getActiveSocketClient().destroy(null);
+		}
+
 		dispatcher.dispatchEvent(new BitSwarmEvent(BitSwarmEvent.INIT_CRYPTO, evt.getParams()));
 	}
 

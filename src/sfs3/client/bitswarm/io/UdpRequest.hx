@@ -2,9 +2,19 @@ package sfs3.client.bitswarm.io;
 
 class UdpRequest extends Request
 {
-    public function new(id:Int, cid:Int)
+    public function new(cid:Int, id:Int, txType:TransportType)
     {
-        super(id, cid);
-        setTransport(TransportType.UDP);
+        super(cid, id);
+        setTransport(txType);
+    }
+
+    public function useMagicByte():Bool
+    {
+        return usesMagicByte;
+    }
+
+    public function setUseMagicByte(value:Bool):Void
+    {
+        usesMagicByte = value;
     }
 }

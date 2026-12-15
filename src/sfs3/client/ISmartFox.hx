@@ -4,7 +4,6 @@ import sfs3.client.core.IEventListener;
 import sfs3.client.util.NetDebugLevel;
 import sfs3.client.core.ApiEvent;
 import sfs3.client.util.LagMonitor;
-import hx.concurrent.executor.Executor;
 import sfs3.client.entities.managers.IRoomManager;
 import sfs3.client.entities.Room;
 import sfs3.client.entities.managers.IUserManager;
@@ -16,10 +15,6 @@ import sfs3.client.bitswarm.BitSwarmClient;
 
 interface ISmartFox {
 	public function getVersion():String;
-
-	public function getExecutor():Executor;
-	public function setExecutor(service:Executor):Void;
-	public function getScheduler():Executor;
 
 	public function addEventListener<T:ApiEvent>(eventType:String, listener:IEventListener<T>):Void;
 	public function removeEventListener<T:ApiEvent>(eventType:String, listener:IEventListener<T>):Void;
@@ -57,6 +52,7 @@ interface ISmartFox {
 	public function getJoinedRooms():Array<Room>;
 	public function getConfig():ConfigData;
 	public function getSessionToken():String;
+	public function getUdpToken():String;
 	public function getConnectionMode():String;
 
 	public function isConnected():Bool;

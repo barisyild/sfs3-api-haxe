@@ -1,4 +1,3 @@
--lib haxe-concurrent
 -lib colyseus-websocket
 -D library
 --class-path src

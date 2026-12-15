@@ -250,11 +250,7 @@ class GenericMessageRequest extends BaseRequest
 			return;
 		}
 
-		if (!(sfs.getMySelf().isModerator() || sfs.getMySelf().isAdmin()))
-		{
-			errors.push("Not enough privileges to send a Mod/Admin message");
-			return;
-		}
+		// The privileges of the sender are checked by the server
 
 		switch (sendMode)
 		{

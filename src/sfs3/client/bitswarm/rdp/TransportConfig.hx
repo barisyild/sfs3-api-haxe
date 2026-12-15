@@ -1,6 +1,5 @@
 package sfs3.client.bitswarm.rdp;
 
-import hx.concurrent.executor.Executor;
 import haxe.io.Bytes;
 import haxe.io.BytesOutput;
 import haxe.io.BytesInput;
@@ -24,7 +23,6 @@ class TransportConfig {
     public var maxFragments:Int = 256;
     public var fragBufferLimit:Int = 1000;
     public var triggerReliableErrors:Bool = false;
-    public var threadPool:Executor;
     public var reliableImpl:Int = 1;
 
     public function new() {

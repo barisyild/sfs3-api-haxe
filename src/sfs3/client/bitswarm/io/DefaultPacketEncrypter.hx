@@ -28,28 +28,29 @@ class DefaultPacketEncrypter implements IPacketEncrypter {
 
     // ---------------------------------------------------------------------------------------------------
 
-    #if crypto
-    private function execute(isEncrypt:Bool, data:BytesData):BytesData {
-        var ck:CryptoKey = bitSwarm.getCryptoKey();
-        if (ck != null) {
-            var iv:Bytes = ck.getInitVector();
-            var skeySpec:Bytes = ck.getSecretKey();
-            var aes = new Aes(skeySpec, iv);
-            if (isEncrypt) {
-                return aes.encrypt(Mode.CBC, Bytes.ofData(data), Padding.PKCS7).getData();
-            } else {
-                return aes.decrypt(Mode.CBC, Bytes.ofData(data), Padding.PKCS7).getData();
-            }
-        }
-        throw new Exception("The current connection does not support encryption!");
-    }
-    #elseif jvm
     private function execute(isEncrypt:Bool, data:BytesData):BytesData {
         var ck:CryptoKey = bitSwarm.getCryptoKey();
         if (ck == null)
             throw new Exception("The current connection does not support encryption!");
-        var iv:Bytes = ck.getInitVector();
-        var skeySpec:Bytes = ck.getSecretKey();
+
+        return aesCbc(isEncrypt, ck.getSecretKey(), ck.getInitVector(), data);
+    }
+
+    /*
+     * AES/CBC with PKCS5 padding.
+     * Besides the packet encryption it is used to sign the UDP handshake, see UdpInitRequest
+     */
+    #if crypto
+    public static function aesCbc(isEncrypt:Bool, skeySpec:Bytes, iv:Bytes, data:BytesData):BytesData {
+        var aes = new Aes(skeySpec, iv);
+        if (isEncrypt) {
+            return aes.encrypt(Mode.CBC, Bytes.ofData(data), Padding.PKCS7).getData();
+        } else {
+            return aes.decrypt(Mode.CBC, Bytes.ofData(data), Padding.PKCS7).getData();
+        }
+    }
+    #elseif jvm
+    public static function aesCbc(isEncrypt:Bool, skeySpec:Bytes, iv:Bytes, data:BytesData):BytesData {
         var cipher = javax.crypto.Cipher.getInstance("AES/CBC/PKCS5Padding");
         var keySpec = new javax.crypto.spec.SecretKeySpec(cast skeySpec.getData(), "AES");
         var ivSpec = new javax.crypto.spec.IvParameterSpec(cast iv.getData());
@@ -58,12 +59,7 @@ class DefaultPacketEncrypter implements IPacketEncrypter {
         return cast result;
     }
     #elseif python
-    private function execute(isEncrypt:Bool, data:BytesData):BytesData {
-        var ck:CryptoKey = bitSwarm.getCryptoKey();
-        if (ck == null)
-            throw new Exception("The current connection does not support encryption!");
-        var iv:Bytes = ck.getInitVector();
-        var skeySpec:Bytes = ck.getSecretKey();
+    public static function aesCbc(isEncrypt:Bool, skeySpec:Bytes, iv:Bytes, data:BytesData):BytesData {
         var keyArr = skeySpec.getData();
         var ivArr = iv.getData();
         var dataArr = data;
@@ -83,7 +79,7 @@ class DefaultPacketEncrypter implements IPacketEncrypter {
         return cast result;
     }
     #else
-    private function execute(isEncrypt:Bool, data:BytesData):BytesData {
+    public static function aesCbc(isEncrypt:Bool, skeySpec:Bytes, iv:Bytes, data:BytesData):BytesData {
         throw new Exception("Encryption is not supported on this target. Add -lib crypto or use JVM/Python target.");
     }
     #end

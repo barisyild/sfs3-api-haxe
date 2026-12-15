@@ -4,7 +4,7 @@ import sfs3.client.entities.data.ISFSArray;
 import sfs3.client.entities.data.Vec3D;
 import sfs3.client.entities.variables.IMMOItemVariable;
 import sfs3.client.entities.variables.MMOItemVariable;
-import hx.concurrent.collection.SynchronizedMap;
+import sfs3.client.util.concurrent.SynchronizedMap;
 
 /**
  * An <em>MMOItem</em> represents an active non-player entity inside an MMORoom.

@@ -14,7 +14,7 @@ class DefaultObjectDumpFormatter {
     public static final TOKEN_INDENT_OPEN:Int = 0x11;
     public static final TOKEN_INDENT_CLOSE:Int = 0x12;
     public static final TOKEN_DIVIDER:Int = 0x13;
-    public static var NEW_LINE:String = #if sys (Sys.systemName() == "Windows" ? "\r\n" : "\n"); #else "\n"; #end
+    public static var NEW_LINE:String = #if svm "\n"; #elseif sys (Sys.systemName() == "Windows" ? "\r\n" : "\n"); #else "\n"; #end
 
     public static function prettyPrintByteArray(bytesData:BytesData):String {
         return bytesData == null ? "Null" : 'Byte[${Bytes.ofData(bytesData).length}]';

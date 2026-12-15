@@ -1,9 +1,6 @@
 package sfs3.client.bitswarm.rdp;
 
-import hx.concurrent.executor.Executor;
-import hx.concurrent.executor.Schedule;
-import hx.concurrent.Future;
-import hx.concurrent.atomic.AtomicInt;
+import haxe.Timer;
 import haxe.Int64;
 
 class StatsManager {
@@ -19,12 +16,11 @@ class StatsManager {
     
     // We cannot access RDPTransport statically since Haxe requires us to pass it or have a singleton.
     // In Java it accesses RDPTransport static getters. Since static gets are there in Java, we'll keep it static on RDPTransport
-    private var task:Future<Dynamic>;
+    private var task:Timer;
 
-    public function new(sched:Executor) {
-        task = sched.submit(function () {
-           monitor();
-        }, FIXED_RATE(1000));
+    public function new() {
+        task = new Timer(1000);
+        task.run = monitor;
     }
 
     private function monitor():Void {

@@ -24,8 +24,10 @@ class Logger {
     private var className:String;
 
     public function new(clazz:Class<Dynamic>) {
+        #if (!svm || !no_traces)
         this.className = Type.getClassName(clazz);
         if(this.className == null) this.className = "?";
+        #end
     }
 
     public static function setLevel(level:LogLevel):Void {

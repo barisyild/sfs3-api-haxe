@@ -1,6 +1,8 @@
 package sfs3.client.bitswarm.bbox;
 
 import haxe.Exception;
+import haxe.Timer;
+import sfs3.client.util.Threads;
 import haxe.crypto.Base64;
 import haxe.io.Bytes;
 #if openfl
@@ -24,9 +26,7 @@ import sfs3.client.bitswarm.SocketState;
 import sfs3.client.core.IEventListener;
 import sfs3.client.util.ClientDisconnectionReason;
 import sfs3.client.core.EventParam;
-import hx.concurrent.executor.Executor;
 import sfs3.client.bitswarm.io.SysParam;
-import hx.concurrent.executor.Schedule;
 import sfs3.client.entities.data.PlatformStringMap;
 
 class BlueBoxClient implements IDispatchable
@@ -59,10 +59,8 @@ class BlueBoxClient implements IDispatchable
 
     private var dispatcher:EventDispatcher;
 
-    private var threadPool:Executor;
-    private var scheduler:Executor;
-    private var timeoutMonitorTask:TaskFuture<Dynamic>;
-    private var pollNextTask:TaskFuture<Dynamic>;
+    private var timeoutMonitorTask:Timer;
+    private var pollNextTask:Timer;
 
     private var bbEndPoint:String;
     private var bitswarm:BitSwarmClient;
@@ -71,21 +69,10 @@ class BlueBoxClient implements IDispatchable
     /*
      * -->> Testing only constructor <<--
      */
-    public function new(es:Executor, ses:Executor, ?bitSwarm:BitSwarmClient)
+    public function new(?bitSwarm:BitSwarmClient)
     {
         this.pollSpeed = DEFAULT_POLL_SPEED;
         this.bitswarm = bitSwarm;
-
-        if (bitSwarm != null)
-        {
-            this.scheduler = bitSwarm.getScheduler();
-            this.threadPool = bitSwarm.getThreadPool();
-        }
-        else
-        {
-            this.threadPool = es;
-            this.scheduler = ses;
-        }
 
         if (dispatcher == null)
             dispatcher = new EventDispatcher(this);
@@ -207,7 +194,8 @@ class BlueBoxClient implements IDispatchable
 
                 // Activate polling timeout monitor
                 lastPollingTime = Date.now().getTime();
-                timeoutMonitorTask = scheduler.submit(pollTimeOutMonitorRun, FIXED_RATE(POLL_MONITOR_INTERVAL, 0));
+                timeoutMonitorTask = new Timer(POLL_MONITOR_INTERVAL);
+                timeoutMonitorTask.run = pollTimeOutMonitorRun;
 
                 // Next polling cycle
                 pollNext();
@@ -233,7 +221,7 @@ class BlueBoxClient implements IDispatchable
             }
             else if (cmd == ERR_INVALID_SESSION)
             {
-                onHttpError(new Exception("Invalid BlueBox session!"));
+                onHttpError(new Exception("BlueBox connection error!"));
             }
         }
         catch (e:Dynamic)
@@ -252,7 +240,7 @@ class BlueBoxClient implements IDispatchable
             dispatchEvent(new BlueBoxEvent(BlueBoxEvent.Disconnected, params));
 
             if (timeoutMonitorTask != null) {
-                timeoutMonitorTask.cancel(); // false
+                timeoutMonitorTask.stop();
             }
         }
     }
@@ -261,7 +249,7 @@ class BlueBoxClient implements IDispatchable
     {
         if (isConnected())
         {
-            pollNextTask = scheduler.submit(poll, ONCE(pollSpeed)); //scheduler.schedule(poll, pollSpeed, TimeUnit.MILLISECONDS);
+            pollNextTask = Timer.delay(poll, pollSpeed);
         }
     }
 
@@ -285,7 +273,7 @@ class BlueBoxClient implements IDispatchable
         #if openfl
         sendOpenFLRequest(cmd, encodeRequest(cmd, data));
         #else
-        threadPool.submit(function() {
+        Threads.run(function() {
             try
             {
                 var requestData = encodeRequest(cmd, data);
@@ -293,7 +281,7 @@ class BlueBoxClient implements IDispatchable
 
                 req.setParameter(SFS_HTTP, requestData);
 
-                req.onData = function(httpResponse:String) {
+                req.onData = function(httpResponse:String) Threads.runInMainThread(function() {
                     if (httpResponse.length > 0)
                     {
                         if (bitswarm != null && bitswarm.isBBoxDebug())
@@ -301,9 +289,9 @@ class BlueBoxClient implements IDispatchable
 
                         onHttpResponse(httpResponse);
                     }
-                };
+                });
 
-                req.onError = function(errorMsg:String) {
+                req.onError = function(errorMsg:String) Threads.runInMainThread(function() {
                     if (socketState == SocketState.Connecting)
                     {
                         trace("WARN: " + errorMsg);
@@ -320,14 +308,14 @@ class BlueBoxClient implements IDispatchable
                         socketState = SocketState.Disconnected;
                         onHttpError(new Exception(errorMsg));
                     }
-                };
+                });
 
                 // Set ContentType
                 req.setHeader("Content-Type", "application/x-www-form-urlencoded");
 
                 req.request(true);
             }
-            catch (ex:Dynamic)
+            catch (ex:Dynamic) Threads.runInMainThread(function()
             {
                 if (socketState == SocketState.Connecting)
                 {
@@ -347,7 +335,7 @@ class BlueBoxClient implements IDispatchable
 
                     onHttpError(ex);
                 }
-            }
+            });
         });
         #end
     }
@@ -472,12 +460,12 @@ class BlueBoxClient implements IDispatchable
     {
         if (pollNextTask != null)
         {
-            pollNextTask.cancel(); // true
+            pollNextTask.stop();
         }
 
         if (timeoutMonitorTask != null)
         {
-            timeoutMonitorTask.cancel(); // true
+            timeoutMonitorTask.stop();
         }
     }
 }

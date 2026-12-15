@@ -82,7 +82,7 @@ class BanUserRequest extends BaseRequest
 	 * @see sfs3.client.SmartFox#send
 	 * @see BanMode
 	 */
-	public function new(userId:Int, ?message:String = null, ?banMode:Int = 1, ?delaySeconds:Int = 5, ?durationHours:Int = 0)
+	public function new(userId:Int, ?message:String = null, ?banMode:Int = 1, ?delaySeconds:Int = 5, ?durationHours:Int = 24)
 	{
 		super(BaseRequest.BanUser);
 

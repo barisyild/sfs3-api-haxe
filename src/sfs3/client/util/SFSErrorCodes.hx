@@ -46,8 +46,9 @@ class SFSErrorCodes {
         errorMap.set(38, "Buddy Manager error, was not able to block buddy %s because offline");
         errorMap.set(39, "Buddy Manager error, you are attempting to set too many Buddy Variables; limit is %s");
         errorMap.set(40, "Game %s access denied, user does not match access criteria");										// 40
-        errorMap.set(41, "QuickJoinGame action failed: no matching Rooms were found");
+        errorMap.set(41, "QuickJoinGame failed: no matching Rooms were found");
         errorMap.set(42, "Your previous invitation reply was invalid or arrived too late");
+        errorMap.set(43, "User: %s is banned in Room: %s");
     }
 
 

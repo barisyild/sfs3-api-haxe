@@ -14,5 +14,8 @@ interface IClientRequest {
     public function getTransportType():TransportType;
     public function setTransportType(txType:TransportType):Void;
 
+    public function useMagicByte():Bool;
+    public function setUseMagicByte(value:Bool):Void;
+
     public function getRequest():IRequest;
 }

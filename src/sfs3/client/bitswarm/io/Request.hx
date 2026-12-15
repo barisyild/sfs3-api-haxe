@@ -1,6 +1,6 @@
 package sfs3.client.bitswarm.io;
 import sfs3.client.requests.IClientRequest;
-class Request implements IRequest
+abstract class Request implements IRequest
 {
     private var cid:Int;
     private var id:Int;
@@ -8,6 +8,7 @@ class Request implements IRequest
     private var content:Dynamic;
     private var encrypted:Bool = false;
     private var raw:Bool = false;
+    private var usesMagicByte:Bool = false;
     private var txType:TransportType = TransportType.TCP;
     private var clientRequest:IClientRequest;
 
@@ -100,6 +101,10 @@ class Request implements IRequest
     {
         this.clientRequest = clientRequest;
     }
+
+    public abstract function useMagicByte():Bool;
+
+    public abstract function setUseMagicByte(value:Bool):Void;
 
     public function toString():String
     {

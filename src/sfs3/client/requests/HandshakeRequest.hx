@@ -26,6 +26,11 @@ class HandshakeRequest extends BaseRequest
     /**
 	 * <b>*Private*</b>
 	 */
+    public static final KEY_UDP_TOKEN:String = "ut";
+
+    /**
+	 * <b>*Private*</b>
+	 */
     public static final KEY_CLIENT_TYPE:String = "cl";
 
     /**

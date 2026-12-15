@@ -13,7 +13,7 @@ import sfs3.client.controllers.SystemController;
 import sfs3.client.util.ClientDisconnectionReason;
 import haxe.Exception;
 import haxe.io.Bytes;
-import hx.concurrent.executor.Schedule;
+import sfs3.client.util.Threads;
 import sys.net.Host;
 import sys.net.UdpSocket;
 import sfs3.client.bitswarm.rdp.RDPTransport;
@@ -26,11 +26,10 @@ import sfs3.client.entities.data.Queue;
 import haxe.Timer;
 import sfs3.client.entities.data.PlatformStringMap;
 import sfs3.client.bitswarm.rdp.TransportConfig;
+import sfs3.client.bitswarm.io.protocol.ProtocolUtils;
 
 class SysUdpClient extends BaseUdpSocketClient {
-	// MTU is ~1500 bytes, 2KB buffer is enough
-	private static final READ_BUFF_SIZE:Int = 2000;
-	private static final MAX_RETRY:Int = 3; // Retry max 3 times
+	private static final READ_BUFF_SIZE:Int = 4096;
 	private static final RESPONSE_TIMEOUT:Int = 3000; // Wait response for max 3 seconds (ms)
 	private static final KEEP_ALIVE_SECONDS:Int = 4; // Keep-alive interval
 
@@ -39,8 +38,6 @@ class SysUdpClient extends BaseUdpSocketClient {
 	// private var udpSocket:DatagramSocket; // TODO: RDP-backed socket
 	private var udpSocket:UdpSocket;
 
-	private var udpTimeoutTaskId:Null<hx.concurrent.Future.Future<Dynamic>>;
-	private var timeoutCheckTaskId:Null<hx.concurrent.Future.Future<Dynamic>>;
 
 	private var serverAddr:Address;
 	private var serverHost:String;
@@ -58,7 +55,7 @@ class SysUdpClient extends BaseUdpSocketClient {
 	public function new(bitSwarm:BitSwarmClient) {
 		super(bitSwarm);
 		outPacketQ = new Queue<Bytes>();
-		connectionAttemptCount = 1;
+		connectionAttemptCount = 0;
 		maxUdpIdleSecs = 10;
 		udpKeepAlive = false;
 		lastUdpPacketTime = 0;
@@ -87,10 +84,10 @@ class SysUdpClient extends BaseUdpSocketClient {
 			serverAddr.port = serverPort;
 
 			// Start reader / writer via thread pool executor
-			threadPool.submit(function():Void {
+			Threads.run(function():Void {
 				readLoop();
 			});
-			threadPool.submit(function():Void {
+			Threads.run(function():Void {
 				writeLoop();
 			});
 
@@ -114,11 +111,6 @@ class SysUdpClient extends BaseUdpSocketClient {
 		if (socketState != SocketState.Disconnected)
 			throw new Exception("destroy() should be called only when disconnected. Current state is: " + Std.string(socketState));
 
-		if (rdpTx != null) {
-			rdpTx.destroy();
-			rdpTx = null;
-		}
-		
 		bitSwarm.removeEventListener(SocketEvent.UdpHandshake, udpHandEventListener);
 		evtDispatcher.removeAll();
 	}
@@ -150,32 +142,44 @@ class SysUdpClient extends BaseUdpSocketClient {
 	// ---------------------------------------------------------------------------
 
 	private function sendInitializationRequest():Void {
+		var me = bitSwarm.getSmartFox().getMySelf();
+
+		if (me == null) {
+			log.warn("UDP Handshake aborted: client is not logged in");
+			failHandshake();
+			return;
+		}
+
 		try {
-			var req = new UdpInitRequest(bitSwarm.getSmartFox().getMySelf());
+			var req = new UdpInitRequest(me.getId(), bitSwarm.incTotUdpInitCount());
 			req.setTargetController(SystemController.CONTROLLER_ID);
 			req.setTransportType(TransportType.UDP);
 
-			bitSwarm.send(req.getRequest());
+			connectionAttemptCount++;
+			if (connectionAttemptCount > 1)
+				log.info("UDP Init Attempt: " + connectionAttemptCount);
 
-			// Start the handshake timeout timer
-			startTimer();
+			req.execute(bitSwarm.getSmartFox());
+			bitSwarm.send(req.getRequest());
 		} catch (ex:Exception) {
 			log.warn("UDP INIT ERROR: " + ex.message);
 		}
+
+		// Start the handshake timeout timer, a failed attempt is retried too
+		startTimer();
 	}
 
 	private function onUdpHandshake(evt:ApiEvent):Void {
-		if (socketState != SocketState.Connecting)
+		// The response and the timeout may arrive together: only one of them takes the socket out of the Connecting state
+		if (!compareAndSetState(SocketState.Connecting, SocketState.Connected))
 			throw new Exception("UdpHandshake received in wrong state: " + Std.string(socketState));
 
 		stopTimer();
-		socketState = SocketState.Connected;
 
 		this.maxUdpIdleSecs = evt.getParam(SysParam.MaxUdpIdleSecs);
 		this.udpKeepAlive = evt.getParam(SysParam.UdpKeepAlive);
 
 		var rdpTxCfg:TransportConfig = evt.getParam(SysParam.RdpCfg);
-		rdpTxCfg.threadPool = bitSwarm.getThreadPool();
 		rdpTx = new RDPTransport(rdpTxCfg);
 		rdpTx.setIncomingDataHandler(function(data:Bytes, sender:EndPoint, mode:TxpMode) {
 			triggerOnDataEvent(data, TransportTypeTools.fromRdpMode(mode));
@@ -200,7 +204,7 @@ class SysUdpClient extends BaseUdpSocketClient {
 		lastUdpPacketTime = Timer.stamp();
 
 		// Periodic timeout / keep-alive check
-		timeoutCheckTaskId = threadPool.submit(function():Void {
+		Threads.run(function():Void {
 			while (socketState == SocketState.Connected) {
 				Sys.sleep(KEEP_ALIVE_SECONDS);
 				timeoutCheckRunner();
@@ -209,8 +213,7 @@ class SysUdpClient extends BaseUdpSocketClient {
 	}
 
 	private function startTimer():Void {
-		// Schedule a one-shot timeout task via Executor
-		udpTimeoutTaskId = threadPool.submit(function():Void {
+		Threads.run(function():Void {
 			Sys.sleep(RESPONSE_TIMEOUT / 1000.0);
 			try {
 				onTimeout();
@@ -220,30 +223,33 @@ class SysUdpClient extends BaseUdpSocketClient {
 		});
 	}
 
-	private function stopTimer():Void {
-		// The running task will see socketState != Connecting and exit,
-		// but we can at least null the reference.
-		udpTimeoutTaskId = null;
-	}
+	private function stopTimer():Void {}
 
 	private function onTimeout():Void {
 		// Only act if still waiting for handshake
 		if (socketState != SocketState.Connecting)
 			return;
 
-		if (connectionAttemptCount < MAX_RETRY) {
-			connectionAttemptCount++;
-			log.debug("UDP Init Attempt: " + connectionAttemptCount);
+		if (connectionAttemptCount < ProtocolUtils.MAX_UDP_CONN_RETRIES)
 			sendInitializationRequest();
-		} else {
-			socketState = SocketState.Disconnected;
-			connectionAttemptCount = 0;
+		else
+			failHandshake();
+	}
 
-			var params = new PlatformStringMap<Dynamic>();
-			params.set(EventParam.Success, false);
-			var initEvt = new BitSwarmEvent(BitSwarmEvent.UDP_CONNECT, params);
-			bitSwarm.getDispatcher().dispatchEvent(initEvt);
-		}
+	/*
+	 * The handshake didn't complete: release the socket and notify the failure
+	 */
+	private function failHandshake():Void {
+		if (!compareAndSetState(SocketState.Connecting, SocketState.Disconnected))
+			return;
+
+		connectionAttemptCount = 0;
+		closeSocketAndCleanUp();
+
+		var params = new PlatformStringMap<Dynamic>();
+		params.set(EventParam.Success, false);
+		var initEvt = new BitSwarmEvent(BitSwarmEvent.UDP_CONNECT, params);
+		bitSwarm.getDispatcher().dispatchEvent(initEvt);
 	}
 
 	/*
@@ -252,25 +258,45 @@ class SysUdpClient extends BaseUdpSocketClient {
 	private function readLoop():Void {
 		var readBuff = Bytes.alloc(READ_BUFF_SIZE);
 
-		while (true) {
+		while (socketState != SocketState.Disconnected) {
+			var readBytes:Int;
+
 			try {
-				var result = udpSocket.readFrom(readBuff, 0, READ_BUFF_SIZE, serverAddr);
-				var readBytes = result;
+				readBytes = udpSocket.readFrom(readBuff, 0, READ_BUFF_SIZE, serverAddr);
+			} catch (eof:haxe.io.Eof) {
+				// This is how an empty datagram is reported: nothing to process
+				continue;
+			} catch (ex:Exception) {
+				// Closing the socket on our side ends up here too, that is not an error
+				if (socketState != SocketState.Disconnected) {
+					log.warn("UDP socket error: " + ex.message);
+					disconnect(ClientDisconnectionReason.UNKNOWN, ex.message);
+				}
+				break;
+			}
 
-				if (readBytes <= 0)
-					break;
+			if (readBytes < 0)
+				break;
 
-				var data = readBuff.sub(0, readBytes);
+			// A bad datagram is dropped, it doesn't stop the loop
+			try {
+				if (readBytes > 0) {
+					var isHandshakeData = readBuff.get(0) == ProtocolUtils.HEADER_MAGIC_BYTE;
 
-				if (rdpTx == null) {
-					triggerOnDataEvent(data, TransportType.UDP);
-				} else {
-					lastUdpPacketTime = Timer.stamp();
-					rdpTx.dataReceived(data, serverEndPoint);
+					/*
+					 * Until the handshake is complete we only accept the datagrams marked with the magic byte.
+					 * After that the magic byte is no longer expected.
+					 */
+					if (rdpTx == null) {
+						if (isHandshakeData && readBytes >= 2)
+							triggerOnDataEvent(readBuff.sub(1, readBytes - 1), TransportType.UDP);
+					} else if (!isHandshakeData) {
+						lastUdpPacketTime = Timer.stamp();
+						rdpTx.dataReceived(readBuff.sub(0, readBytes), serverEndPoint);
+					}
 				}
 			} catch (ex:Exception) {
-				log.warn("UDP Read Error: " + ex.message + ", State: " + Std.string(socketState));
-				break;
+				log.warn("Error processing UDP datagram, dropped: " + ex.message);
 			}
 		}
 
@@ -295,7 +321,10 @@ class SysUdpClient extends BaseUdpSocketClient {
 
 				udpSocket.sendTo(packet, 0, packet.length, serverAddr);
 			} catch (ex:Exception) {
-				log.warn("UDP Write Error: " + ex.message + ", State: " + Std.string(socketState));
+				if (socketState != SocketState.Disconnected) {
+					log.warn("UDP Write Error: " + ex.message + ", State: " + Std.string(socketState));
+					disconnect(ClientDisconnectionReason.UNKNOWN, ex.message);
+				}
 				break;
 			}
 		}
@@ -339,9 +368,8 @@ class SysUdpClient extends BaseUdpSocketClient {
 	private function closeSocketAndCleanUp():Void {
 		socketState = SocketState.Disconnected;
 
-		// Cancel scheduled tasks (they check socketState in their loops)
-		udpTimeoutTaskId = null;
-		timeoutCheckTaskId = null;
+		if (rdpTx != null)
+			rdpTx.destroy();
 
 		try {
 			if (udpSocket != null) {

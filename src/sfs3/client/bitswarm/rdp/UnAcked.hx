@@ -2,7 +2,7 @@ package sfs3.client.bitswarm.rdp;
 
 import sfs3.client.bitswarm.rdp.data.RDPacket;
 import haxe.Timer;
-import hx.concurrent.atomic.AtomicInt;
+import sfs3.client.entities.data.AtomicInt;
 
 class UnAcked {
     private static var totPacketRtxCount:AtomicInt = new AtomicInt(0);

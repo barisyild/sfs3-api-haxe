@@ -9,7 +9,7 @@ class ByteUtils {
     private static final HEX_BYTES_PER_LINE:Int = 16;
     private static final TAB:String = "\t";
 
-    private static final NEW_LINE:String = #if sys Sys.systemName() == "Windows" ? "\r\n" : "\n"; #else "\n"; #end
+    private static final NEW_LINE:String = #if svm "\n"; #elseif sys Sys.systemName() == "Windows" ? "\r\n" : "\n"; #else "\n"; #end
 
     private static final DOT:String = ".";
 

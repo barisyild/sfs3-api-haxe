@@ -21,8 +21,6 @@ import haxe.Exception;
 import sfs3.client.core.EventParam;
 import sfs3.client.core.SFSEvent;
 import sfs3.client.util.SFSErrorCodes;
-import hx.concurrent.executor.Executor;
-import hx.concurrent.executor.Schedule;
 import sfs3.client.requests.HandshakeRequest;
 import sfs3.client.requests.BaseRequest;
 import sfs3.client.entities.data.ISFSObject;
@@ -36,6 +34,8 @@ import sfs3.client.entities.managers.IUserManager;
 import sfs3.client.entities.managers.IBuddyManager;
 import sfs3.client.requests.IClientRequest;
 import sfs3.client.requests.JoinRoomRequest;
+import sfs3.client.requests.ManualDisconnectionRequest;
+import sfs3.client.util.Threads;
 import sfs3.client.bitswarm.io.SysParam;
 import sfs3.client.entities.managers.SFSGlobalUserManager;
 import sfs3.client.entities.managers.SFSRoomManager;
@@ -132,17 +132,16 @@ class SmartFox implements ISmartFox implements IDispatchable {
 	private final MAX_PORT_VALUE:Int = 65535;
 	private final PORT_VALID_RANGE:String;
 
-	private final version:ApiVersion = new ApiVersion(3, 1, 0, "beta");
+	private final version:ApiVersion = new ApiVersion(3, 2, 0, "RC");
 	private final CLIENT_TYPE_SEPARATOR:String = ':';
+	private final MANUAL_DISCONNECTION_DELAY:Int = 250; // ms
 	private var log:Logger;
 	private var dispatcher:EventDispatcher;
-
-	private var eventThreadPool:Executor;
-	private var scheduler:Executor;
 
 	private var _isJoining:AtomicBool;
 
 	private var sessionToken:String;
+	private var udpToken:String;
 	private var cfgData:ConfigData;
 	private var mySelf:User;
 	private var lastJoinedRoom:Room;
@@ -182,14 +181,6 @@ class SmartFox implements ISmartFox implements IDispatchable {
 		this.log = LoggerFactory.getLogger(Type.getClass(this));
 		PORT_VALID_RANGE = 'Valid range is $MIN_PORT_VALUE..$MAX_PORT_VALUE';
 
-		#if (webassembly || teavm)
-		eventThreadPool = new hx.concurrent.executor.TimerExecutor(true); // General tasks
-		scheduler = new hx.concurrent.executor.TimerExecutor(true); // Scheduled tasks
-		#else
-		eventThreadPool = Executor.create(3); // General tasks
-		scheduler = Executor.create(2); // Scheduled tasks
-		#end
-
 		init();
 	}
 
@@ -201,8 +192,6 @@ class SmartFox implements ISmartFox implements IDispatchable {
 
 		// Configure BitSwarmClient
 		var cfg = new ClientCoreConfig();
-		cfg.threadPool = eventThreadPool;
-		cfg.scheduler = scheduler;
 		cfg.ioHandler = new SFSIOHandler(bitSwarm);
 
 		bitSwarm.init(cfg);
@@ -225,6 +214,7 @@ class SmartFox implements ISmartFox implements IDispatchable {
 
 		lastJoinedRoom = null;
 		sessionToken = null;
+		udpToken = null;
 		mySelf = null;
 	}
 
@@ -290,6 +280,11 @@ class SmartFox implements ISmartFox implements IDispatchable {
 	 */
 	public function getSessionToken():String {
 		return sessionToken;
+	}
+
+	/** @internal */
+	public function getUdpToken():String {
+		return udpToken;
 	}
 
 	/**
@@ -495,28 +490,6 @@ class SmartFox implements ISmartFox implements IDispatchable {
 	}
 
 	/** @internal */
-	public function getExecutor():Executor {
-		return eventThreadPool;
-	}
-
-	/** @internal */
-	public function setExecutor(service:Executor):Void {
-		if (isConnected())
-			throw new IllegalStateException("Can't modify threadpool with an active connection.");
-
-		this.eventThreadPool = service;
-	}
-
-	/**
-	 * This can be used to schedule simple delayed Tasks.
-	 * 
-	 * @return the main scheduler used to schedule tasks
-	 */
-	public function getScheduler():Executor {
-		return scheduler;
-	}
-
-	/** @internal */
 	public function dispatchEvent(evt:ApiEvent):Void {
 		dispatcher.dispatchEvent(evt);
 	}
@@ -557,7 +530,26 @@ class SmartFox implements ISmartFox implements IDispatchable {
 	 * Manually disconnect from the server. Triggers an {@link SFSEvent#CONNECTION_LOST} event
 	 */
 	public function disconnect():Void {
-		bitSwarm.disconnect();
+		if (!isConnected())
+			return;
+
+		/*
+		 * When the Zone supports the reconnection we tell the server that we are leaving on purpose,
+		 * so that it doesn't keep the session waiting for the client to come back.
+		 * The socket is closed shortly after, to let the request go out.
+		 */
+		if (bitSwarm.getConnSettings().reconnectionSeconds > 0) {
+			send(new ManualDisconnectionRequest());
+
+			Threads.delay(() -> {
+				try {
+					bitSwarm.disconnect();
+				} catch (ex:Exception) {
+					log.warn(ex.message);
+				}
+			}, MANUAL_DISCONNECTION_DELAY);
+		} else
+			bitSwarm.disconnect();
 	}
 
 	/**
@@ -718,16 +710,20 @@ class SmartFox implements ISmartFox implements IDispatchable {
 	 */
 	public function enableLagMonitor(enabled:Bool, interval:Int = 4, queueSize:Int = 10):Void {
 		if (mySelf == null) {
-			log.warn("Lag Monitoring requires that you are logged in a Zone first");
+			log.warn("Lag Monitoring requires that you are connected and logged in a Zone first");
 			return;
 		}
 
 		if (enabled) {
+			// One monitor at a time: enabling it again doesn't start a second one
+			if (lagMonitor != null)
+				return;
+
 			lagMonitor = new LagMonitor(this, interval, queueSize);
 			lagMonitor.start();
-		} else {
-			if (lagMonitor != null)
-				lagMonitor.stop();
+		} else if (lagMonitor != null) {
+			lagMonitor.stop();
+			lagMonitor = null;
 		}
 	}
 
@@ -748,8 +744,11 @@ class SmartFox implements ISmartFox implements IDispatchable {
 	 * Invoked on logout, disconnect, connection errors
 	 */
 	private function resetState():Void {
-		if (lagMonitor != null && lagMonitor.isRunning)
+		// The monitor is dropped, so that it can be enabled again after the next login
+		if (lagMonitor != null) {
 			lagMonitor.stop();
+			lagMonitor = null;
+		}
 
 		userManager = new SFSGlobalUserManager(this);
 		roomManager = new SFSRoomManager(this);
@@ -760,38 +759,27 @@ class SmartFox implements ISmartFox implements IDispatchable {
 		mySelf = null;
 	}
 
-	/*
-	 * Advanced clean up
-	 * Can be invoked on disconnection and connection errors
-	 *
-	 * @see shutdownApi()
-	 */
-	public function stopExecutors():Void {
-		scheduler.stop();
-		eventThreadPool.stop();
-
-		dispatcher.removeAll();
-	}
-
 	private function shutdownApi():Void {
 		#if (sys && !webassembly && !teavm)
 		sys.thread.Thread.create(() -> {
-			stopExecutors();
+			dispatcher.removeAll();
 			Sys.sleep(0.5);
 
 			handshakeComplete = false;
 			encryptionComplete = false;
 
 			sessionToken = null;
+			udpToken = null;
 			resetState();
 		});
 		#else
-		stopExecutors();
+		dispatcher.removeAll();
 
 		handshakeComplete = false;
 		encryptionComplete = false;
 
 		sessionToken = null;
+		udpToken = null;
 		resetState();
 		#end
 	}
@@ -813,6 +801,7 @@ class SmartFox implements ISmartFox implements IDispatchable {
 			handshakeComplete = true;
 
 			sessionToken = obj.getString(HandshakeRequest.KEY_SESSION_TOKEN);
+			udpToken = obj.getShortString(HandshakeRequest.KEY_UDP_TOKEN);
 			bitSwarm.setCompressionThreshold(obj.getInt(HandshakeRequest.KEY_COMPRESSION_THRESHOLD));
 			bitSwarm.setMaxMessageSize(obj.getInt(HandshakeRequest.KEY_MAX_MESSAGE_SIZE));
 
@@ -893,17 +882,21 @@ class SmartFox implements ISmartFox implements IDispatchable {
 		var success:Bool = evt.getParam(EventParam.Success);
 
 		/*
-		 * A new token is re-assigned when CryptoInit is --> success,
-		 * since the original token exchanged at connection time
-		 * is transmitted in clear
+		 * New tokens are re-assigned when CryptoInit is --> success,
+		 * since the original tokens exchanged at connection time
+		 * are transmitted in clear
 		 */
 		if (success) {
 			encryptionComplete = true;
 			sessionToken = cast evt.getParam(SysParam.SessionToken);
-		} else
-			shutdownApi();
+			udpToken = cast evt.getParam(SysParam.UdpToken);
+		}
 
 		dispatcher.dispatchEvent(new SFSEvent(SFSEvent.CONNECTION, evt.getParams()));
+
+		// The listeners are removed by the shutdown, so it must follow the event
+		if (!success)
+			shutdownApi();
 	}
 
 	public function dispose():Void {

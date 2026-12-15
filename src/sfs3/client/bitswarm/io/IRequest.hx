@@ -22,6 +22,9 @@ interface IRequest
     public function isRaw():Bool;
     public function setRaw(value:Bool):Void;
 
+    public function useMagicByte():Bool;
+    public function setUseMagicByte(value:Bool):Void;
+
     public function isTcp():Bool;
     public function isUdp():Bool;
 

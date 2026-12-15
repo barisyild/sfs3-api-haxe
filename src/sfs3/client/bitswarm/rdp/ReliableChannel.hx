@@ -7,7 +7,8 @@ import sfs3.client.bitswarm.rdp.data.RDPacket;
 import sfs3.client.bitswarm.rdp.data.UDPData;
 import haxe.Timer;
 import haxe.io.BytesInput;
-import hx.concurrent.lock.RLock;
+import sfs3.client.util.concurrent.RLock;
+import sfs3.client.util.Threads;
 import sfs3.client.exceptions.IllegalStateException;
 import sfs3.client.core.Logger;
 #if (openfl || flash)
@@ -45,11 +46,11 @@ class ReliableChannel extends BaseReliableChannel {
         #if (openfl || flash)
         flash.Lib.current.stage.addEventListener(Event.ENTER_FRAME, onEnterFrame);
         #else
-        this.getThreadPool().submit(function() {
+        Threads.run(function() {
             rtxLoop();
         });
 
-        this.getThreadPool().submit(function() {
+        Threads.run(function() {
             packetBufferCleaner();
         });
         #end

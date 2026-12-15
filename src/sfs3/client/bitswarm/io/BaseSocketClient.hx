@@ -8,21 +8,25 @@ import sfs3.client.core.IEventListener;
 import sfs3.client.core.Logger;
 import sfs3.client.core.LoggerFactory;
 import haxe.io.Bytes;
-import hx.concurrent.executor.Executor;
 import sfs3.client.core.ApiEvent;
+import sfs3.client.util.concurrent.RLock;
 
 abstract class BaseSocketClient implements ISocketClient {
 	private var log:Logger;
-	private var socketState:SocketState = SocketState.Disconnected;
+
+	/*
+	 * The state is shared by the I/O threads and the caller's thread: every access goes through the lock
+	 */
+	private var socketState(get, set):SocketState;
+	private var currentState:SocketState = SocketState.Disconnected;
+	private final stateLock:RLock = new RLock();
 
 	private var evtDispatcher:EventDispatcher;
-	private var threadPool:Executor;
 	private var bitSwarm:BitSwarmClient;
 
 	public function new(bitSwarm:BitSwarmClient) {
 		this.log = LoggerFactory.getLogger(Type.getClass(this));
 		this.bitSwarm = bitSwarm;
-		this.threadPool = bitSwarm.getThreadPool();
 		evtDispatcher = new EventDispatcher(this);
 	}
 
@@ -60,5 +64,37 @@ abstract class BaseSocketClient implements ISocketClient {
 
 	public function getSocketState():SocketState {
 		return socketState;
+	}
+
+	private function get_socketState():SocketState {
+		stateLock.acquire();
+		var state = currentState;
+		stateLock.release();
+
+		return state;
+	}
+
+	private function set_socketState(state:SocketState):SocketState {
+		stateLock.acquire();
+		currentState = state;
+		stateLock.release();
+
+		return state;
+	}
+
+	/*
+	 * Moves to the next state only if the current one is the expected one, as a single step.
+	 * When two threads try to leave the same state only one of them succeeds.
+	 */
+	private function compareAndSetState(expected:SocketState, next:SocketState):Bool {
+		stateLock.acquire();
+		var changed = currentState == expected;
+
+		if (changed)
+			currentState = next;
+
+		stateLock.release();
+
+		return changed;
 	}
 }

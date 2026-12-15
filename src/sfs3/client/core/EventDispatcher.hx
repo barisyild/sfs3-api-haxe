@@ -1,6 +1,6 @@
 package sfs3.client.core;
-import hx.concurrent.collection.SynchronizedMap;
-import hx.concurrent.collection.CopyOnWriteArray;
+import sfs3.client.util.concurrent.SynchronizedMap;
+import sfs3.client.util.concurrent.CopyOnWriteArray;
 import haxe.Exception;
 class EventDispatcher {
     private final listeners:SynchronizedMap<String, CopyOnWriteArray<IEventListener<ApiEvent>>>;

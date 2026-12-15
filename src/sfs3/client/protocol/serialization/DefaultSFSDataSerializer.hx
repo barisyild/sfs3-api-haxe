@@ -459,9 +459,9 @@ class DefaultSFSDataSerializer implements ISFSDataSerializer {
 
     private function _scanGenericObject(obj:Dynamic, sfso:ISFSObject, forceToNumber:Bool=false):Void
     {
-        for(key in Reflect.fields(obj))
+        for(key in #if svm svm.runtime.RecordData.keys(obj) #else Reflect.fields(obj) #end)
         {
-            var item:Dynamic = Reflect.field(obj,key);
+            var item:Dynamic = #if svm svm.runtime.JsonData.get(obj,key) #else Reflect.field(obj,key) #end;
 
             if(item==null)
                 sfso.putNull(key);
@@ -471,7 +471,7 @@ class DefaultSFSDataSerializer implements ISFSDataSerializer {
 			 * ADDENDUM:	there is a special case in which the Dynamic is actually an Array with one element as Dynamic
 			 * 				in such case an Array is recognized as Dynamic!
 			 */
-            else if(Type.typeof(item) == ValueType.TObject)
+            else if(#if svm svm.runtime.ExceptionState.kind(item)==8 #else Type.typeof(item) == ValueType.TObject #end)
             {
                 var subSfso:ISFSObject = new SFSObject();
                 sfso.putSFSObject(key, subSfso);
@@ -516,26 +516,26 @@ class DefaultSFSDataSerializer implements ISFSDataSerializer {
             var itemObject:Dynamic = item.getObject();
 
             if(itemTypeId == SFSDataType.NULL)
-                Reflect.setField(obj,key, null);
+                #if svm svm.runtime.JsonData.set(obj,key,null); #else Reflect.setField(obj,key, null); #end
 
             else if(itemTypeId == SFSDataType.SFS_OBJECT)
             {
                 var subObj:Dynamic = { };
-                Reflect.setField(obj, key, subObj);
+                #if svm svm.runtime.JsonData.set(obj,key,subObj); #else Reflect.setField(obj, key, subObj); #end
 
                 // Call recursively
                 _scanSFSObject(cast(itemObject, ISFSObject), subObj);
             }
 
             else if(itemTypeId == SFSDataType.SFS_ARRAY)
-                Reflect.setField(obj,key, cast(itemObject, SFSArray).toArray());
+                #if svm svm.runtime.JsonData.set(obj,key,cast(itemObject,SFSArray).toArray()); #else Reflect.setField(obj,key, cast(itemObject, SFSArray).toArray()); #end
 
                 // Skip CLASS types
             //else if(itemTypeId == SFSDataType.CLASS)
                 //continue;
 
             else
-                Reflect.setField(obj, key, itemObject);
+                #if svm svm.runtime.JsonData.set(obj,key,itemObject); #else Reflect.setField(obj, key, itemObject); #end
         }
     }
 
@@ -557,7 +557,7 @@ class DefaultSFSDataSerializer implements ISFSDataSerializer {
                 sfsa.addNull();
 
                 // See notes for SFSObject
-            else if(Type.typeof(item) == ValueType.TObject)
+            else if(#if svm svm.runtime.ExceptionState.kind(item)==8 #else Type.typeof(item) == ValueType.TObject #end)
                 sfsa.addSFSObject(genericObjectToSFSObject(item, forceToNumber));
 
             else if(Std.isOfType(item, Array))
@@ -828,7 +828,7 @@ class DefaultSFSDataSerializer implements ISFSDataSerializer {
     public function object2json(map:Map<String, Dynamic>):String {
         var obj:Dynamic = {};
         for (key => value in map) {
-            Reflect.setField(obj, key, value);
+            #if svm svm.runtime.JsonData.set(obj,key,value); #else Reflect.setField(obj, key, value); #end
         }
         return Json.stringify(obj);
     }
@@ -853,9 +853,9 @@ class DefaultSFSDataSerializer implements ISFSDataSerializer {
 
     private function decodeJsonSFSObject(jso:Dynamic):ISFSObject {
         var sfsObject = SFSObject.newInstance();
-        var fields = Reflect.fields(jso);
+        var fields = #if svm svm.runtime.RecordData.keys(jso) #else Reflect.fields(jso) #end;
         for (key in fields) {
-            var value:Dynamic = Reflect.field(jso, key);
+            var value:Dynamic = #if svm svm.runtime.JsonData.get(jso,key) #else Reflect.field(jso, key) #end;
             var decodedObject = decodeJsonObject(value);
             if (decodedObject == null)
                 throw new IllegalStateException("(json2sfsobj) Could not decode value for key: " + key);

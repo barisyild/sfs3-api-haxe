@@ -35,7 +35,7 @@ class WebSocketClient extends BaseSocketClient {
 		#if (flash || openfl)
 		doConnect();
 		#elseif (target.threaded)
-		threadPool.submit(function():Void {
+		sfs3.client.util.Threads.run(function():Void {
 			doConnect();
 		});
 		#else

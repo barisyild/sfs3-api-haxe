@@ -7,7 +7,7 @@ import sfs3.client.entities.managers.IUserManager;
 import sfs3.client.entities.managers.SFSUserManager;
 import sfs3.client.entities.variables.RoomVariable;
 import sfs3.client.entities.variables.SFSRoomVariable;
-import hx.concurrent.collection.SynchronizedMap;
+import sfs3.client.util.concurrent.SynchronizedMap;
 import sfs3.client.exceptions.SFSException;
 
 /**

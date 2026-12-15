@@ -8,9 +8,8 @@ import sfs3.client.bitswarm.rdp.data.UDPData;
 import haxe.io.Bytes;
 import haxe.io.BytesInput;
 import haxe.Timer;
-import hx.concurrent.executor.Executor;
-import hx.concurrent.atomic.AtomicInt;
-import hx.concurrent.lock.RLock;
+import sfs3.client.entities.data.AtomicInt;
+import sfs3.client.util.concurrent.RLock;
 import sfs3.client.core.Logger;
 import haxe.Int64;
 import sfs3.client.entities.data.AtomicInt64;
@@ -53,13 +52,9 @@ class RDPTransport implements ITransport {
     }
 
     public function init():Void {
-        if (this.cfg.threadPool == null) {
-            throw new IllegalStateException("A thread pool must be provided");
-        } else {
-            this.reliableChannel = this.initReliableChannel(this.cfg.reliableImpl);
-            this.unreliableChannel = new UnreliableChannel(this);
-            this.rawChannel = new RawChannel(this);
-        }
+        this.reliableChannel = this.initReliableChannel(this.cfg.reliableImpl);
+        this.unreliableChannel = new UnreliableChannel(this);
+        this.rawChannel = new RawChannel(this);
     }
 
     public function destroy():Void {

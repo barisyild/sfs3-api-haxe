@@ -5,7 +5,7 @@ import sfs3.client.entities.managers.IUserManager;
 import sfs3.client.entities.variables.SFSUserVariable;
 import sfs3.client.entities.variables.UserVariable;
 import sfs3.client.entities.data.Vec3D;
-import hx.concurrent.collection.SynchronizedMap;
+import sfs3.client.util.concurrent.SynchronizedMap;
 
 /**
  * The <em>SFSUser</em> object represents a client logged in SmartFoxServer.
