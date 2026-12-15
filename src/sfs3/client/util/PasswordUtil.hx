@@ -30,7 +30,8 @@ class PasswordUtil {
 	 * @return		the hashed password
 	 */
     public static function SHA256Password(pass:String):String {
-        return Sha256.encode(pass).toUpperCase();
+        // On the UTF-8 bytes: Sha256.encode counts characters, which is wrong outside ASCII on some targets
+        return Sha256.make(Bytes.ofString(pass)).toHex().toUpperCase();
     }
 
     public static function bytesToHexString(bytes:Bytes):String {
