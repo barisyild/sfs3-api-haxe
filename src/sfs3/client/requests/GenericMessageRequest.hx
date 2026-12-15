@@ -188,7 +188,7 @@ class GenericMessageRequest extends BaseRequest
 			}
 		}
 
-		if (!sfs.getJoinedRooms().contains(room))
+		if (!isJoinedRoom(sfs, room))
 			errors.push("You are not joined in the target Room: " + room.getName());
 	}
 
@@ -220,7 +220,7 @@ class GenericMessageRequest extends BaseRequest
 			}
 		}
 
-		if (!sfs.getJoinedRooms().contains(room))
+		if (!isJoinedRoom(sfs, room))
 			errors.push("The provided Room is not currently joined: " + room.getName());
 	}
 

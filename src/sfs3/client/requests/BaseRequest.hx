@@ -6,6 +6,7 @@ import sfs3.client.bitswarm.io.IRequest;
 import sfs3.client.bitswarm.io.TcpRequest;
 import sfs3.client.bitswarm.io.UdpRequest;
 import sfs3.client.ISmartFox;
+import sfs3.client.entities.Room;
 
 abstract class BaseRequest implements IClientRequest
 {
@@ -355,6 +356,24 @@ abstract class BaseRequest implements IClientRequest
     public function getTargetController():Int
     {
         return targetController;
+    }
+
+    /**
+     * Tells whether the Room is one of the joined Rooms.
+     * Rooms are compared by id: a Room object obtained before joining describes the same Room as the one kept after it.
+     */
+    private function isJoinedRoom(sfs:ISmartFox, room:Room):Bool
+    {
+        if (room == null)
+            return false;
+
+        for (joinedRoom in sfs.getJoinedRooms())
+        {
+            if (joinedRoom.getId() == room.getId())
+                return true;
+        }
+
+        return false;
     }
 
     public function setTargetController(target:Int):Void

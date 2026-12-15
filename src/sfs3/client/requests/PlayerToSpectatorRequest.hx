@@ -65,7 +65,7 @@ class PlayerToSpectatorRequest extends BaseRequest
 		}
 
 		// Room must be joined
-		if (room != null && !sfs.getJoinedRooms().contains(room))
+		if (room != null && !isJoinedRoom(sfs, room))
 			errors.push("You are not joined in the target Room: " + room.getName());
 		
 		if (errors.length > 0)

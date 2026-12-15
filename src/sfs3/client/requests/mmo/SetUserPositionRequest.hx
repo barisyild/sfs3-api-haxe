@@ -86,7 +86,7 @@ class SetUserPositionRequest extends BaseRequest
 		if (!Std.isOfType(room, MMORoom))
 			errors.push("Passed Room is not an MMORoom");
 		
-		if (!sfs.getJoinedRooms().contains(room))
+		if (!isJoinedRoom(sfs, room))
 			errors.push("You are not joined in the target Room: " + room);
 		
 		if (errors.length > 0)
