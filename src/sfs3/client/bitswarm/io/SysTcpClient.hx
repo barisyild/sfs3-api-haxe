@@ -12,7 +12,7 @@ import haxe.io.Bytes;
 import sys.net.Host;
 import sys.net.Socket;
 import sfs3.client.util.Threads;
-import sfs3.client.entities.data.Queue;
+import sfs3.client.util.concurrent.BlockingQueue;
 import haxe.io.Eof;
 import sfs3.client.entities.data.PlatformStringMap;
 import haxe.CallStack;
@@ -21,7 +21,7 @@ import haxe.CallStack;
 class SysTcpClient extends BaseSocketClient {
 	private static final READ_BUFF_SIZE:Int = 8192;
 
-	private var outPacketQ:Queue<Bytes>;
+	private var outPacketQ:BlockingQueue<Bytes>;
 	private var tcpSocket:Socket;
 	private var serverHost:String;
 	private var serverPort:Int;
@@ -29,7 +29,7 @@ class SysTcpClient extends BaseSocketClient {
 
 	public function new(bitSwarm:BitSwarmClient) {
 		super(bitSwarm);
-		outPacketQ = new Queue<Bytes>();
+		outPacketQ = new BlockingQueue<Bytes>();
 		cfg = bitSwarm.getSmartFox().getConfig();
 	}
 
@@ -52,13 +52,22 @@ class SysTcpClient extends BaseSocketClient {
 		try {
 			tcpSocket = new Socket();
 			tcpSocket.setBlocking(true);
+			tcpSocket.setFastSend(cfg.useTcpNoDelay);
 
 			if (timeoutMillis > 0)
 				tcpSocket.setTimeout(timeoutMillis / 1000.0);
 
 			var resolvedHost = new Host(serverHost);
 			tcpSocket.connect(resolvedHost, serverPort);
+
+			// The timeout was for the connection only, reading waits without a limit
+			#if python
+			// A timeout of 0 makes a Python socket non-blocking, blocking mode is what removes the timeout
+			tcpSocket.setBlocking(true);
+			#else
 			tcpSocket.setTimeout(0);
+			#end
+
 			socketState = SocketState.Connected;
 
 			Threads.run(function():Void {
@@ -120,7 +129,7 @@ class SysTcpClient extends BaseSocketClient {
 	 * Add to the outgoing packet queue
 	 */
 	override public function write(data:Bytes, txType:TransportType = null):Void {
-		outPacketQ.push(data);
+		outPacketQ.add(data);
 	}
 
 	// -----------------------------------------------------------------------------------------------------------------------------
@@ -180,10 +189,11 @@ class SysTcpClient extends BaseSocketClient {
 	private function writeLoop():Void {
 		while (socketState == SocketState.Connected) {
 			try {
-				var packet:Null<Bytes> = outPacketQ.pop();
+				// Waits for the next packet, in the order they were queued
+				var packet:Null<Bytes> = outPacketQ.take();
 
 				if (packet == null) {
-					Sys.sleep(0.05);
+					Sys.sleep(0.01);
 					continue;
 				}
 
@@ -233,7 +243,7 @@ class SysTcpClient extends BaseSocketClient {
 			/*
 			 *  We send an empty Bytes to the write queue to signal that it's time to exit the loop
 			 */
-			outPacketQ.push(Bytes.alloc(0));
+			outPacketQ.add(Bytes.alloc(0));
 		} catch (ex:Exception) {
 			log.warn("Error closing TCP socket", ex);
 		}

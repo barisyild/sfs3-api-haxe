@@ -22,7 +22,7 @@ import sfs3.client.bitswarm.rdp.TxpMode;
 import sfs3.client.bitswarm.TransportType.TransportTypeTools;
 import sys.net.UdpSocket;
 import sys.net.Address;
-import sfs3.client.entities.data.Queue;
+import sfs3.client.util.concurrent.BlockingQueue;
 import haxe.Timer;
 import sfs3.client.entities.data.PlatformStringMap;
 import sfs3.client.bitswarm.rdp.TransportConfig;
@@ -33,7 +33,7 @@ class SysUdpClient extends BaseUdpSocketClient {
 	private static final RESPONSE_TIMEOUT:Int = 3000; // Wait response for max 3 seconds (ms)
 	private static final KEEP_ALIVE_SECONDS:Int = 4; // Keep-alive interval
 
-	private var outPacketQ:Queue<Bytes>;
+	private var outPacketQ:BlockingQueue<Bytes>;
 
 	// private var udpSocket:DatagramSocket; // TODO: RDP-backed socket
 	private var udpSocket:UdpSocket;
@@ -54,7 +54,7 @@ class SysUdpClient extends BaseUdpSocketClient {
 
 	public function new(bitSwarm:BitSwarmClient) {
 		super(bitSwarm);
-		outPacketQ = new Queue<Bytes>();
+		outPacketQ = new BlockingQueue<Bytes>();
 		connectionAttemptCount = 0;
 		maxUdpIdleSecs = 10;
 		udpKeepAlive = false;
@@ -125,12 +125,12 @@ class SysUdpClient extends BaseUdpSocketClient {
 	override public function write(data:Bytes, txType:TransportType = null):Void {
 		if (txType == null) {
 			// Direct queue push (bypass RDP)
-			outPacketQ.enqueue(data);
+			outPacketQ.add(data);
 		} else {
 			if (rdpTx != null) {
 				rdpTx.sendData(data, TransportTypeTools.toRdpMode(txType), serverEndPoint);
 			} else {
-				outPacketQ.enqueue(data);
+				outPacketQ.add(data);
 			}
 		}
 	}
@@ -185,11 +185,11 @@ class SysUdpClient extends BaseUdpSocketClient {
 			triggerOnDataEvent(data, TransportTypeTools.fromRdpMode(mode));
 		});
 		rdpTx.setOutgoingDataHandler(function(data:Bytes, recipient:EndPoint, mode:TxpMode) {
-			outPacketQ.push(data);
+			outPacketQ.add(data);
 		});
 		rdpTx.setReliableErrorCallback(function() {
 			log.warn("Reliable UDP error!");
-			disconnect(ClientDisconnectionReason.UDP_TIMEOUT, "Reliable error");
+			disconnect(ClientDisconnectionReason.UNSTABLE_UDP_CONNECTION, "Reliable error");
 		});
 		rdpTx.init();
 
@@ -203,11 +203,11 @@ class SysUdpClient extends BaseUdpSocketClient {
 		// Update timestamp
 		lastUdpPacketTime = Timer.stamp();
 
-		// Periodic timeout / keep-alive check
+		// Periodic timeout / keep-alive check, the first one runs at once
 		Threads.run(function():Void {
 			while (socketState == SocketState.Connected) {
-				Sys.sleep(KEEP_ALIVE_SECONDS);
 				timeoutCheckRunner();
+				Sys.sleep(KEEP_ALIVE_SECONDS);
 			}
 		});
 	}
@@ -258,11 +258,14 @@ class SysUdpClient extends BaseUdpSocketClient {
 	private function readLoop():Void {
 		var readBuff = Bytes.alloc(READ_BUFF_SIZE);
 
+		// Receives the address of each sender: it must not be the one we send to, or a stray datagram would redirect our packets
+		var senderAddr = new Address();
+
 		while (socketState != SocketState.Disconnected) {
 			var readBytes:Int;
 
 			try {
-				readBytes = udpSocket.readFrom(readBuff, 0, READ_BUFF_SIZE, serverAddr);
+				readBytes = udpSocket.readFrom(readBuff, 0, READ_BUFF_SIZE, senderAddr);
 			} catch (eof:haxe.io.Eof) {
 				// This is how an empty datagram is reported: nothing to process
 				continue;
@@ -309,11 +312,13 @@ class SysUdpClient extends BaseUdpSocketClient {
 	private function writeLoop():Void {
 		while (true) {
 			try {
-				// Blocks up to 100ms; retry on null
-				var packet:Null<Bytes> = outPacketQ.pop();
+				// Waits for the next packet, in the order they were queued
+				var packet:Null<Bytes> = outPacketQ.take();
 
-				if (packet == null)
+				if (packet == null) {
+					Sys.sleep(0.01);
 					continue;
+				}
 
 				// Empty bytes = shutdown signal
 				if (packet.length == 0)
@@ -345,7 +350,8 @@ class SysUdpClient extends BaseUdpSocketClient {
 	 */
 	private function timeoutCheckRunner():Void {
 		try {
-			var elapsed = (haxe.Timer.stamp() - lastUdpPacketTime);
+			// Whole seconds
+			var elapsed = Math.floor(haxe.Timer.stamp() - lastUdpPacketTime);
 
 			if (elapsed > maxUdpIdleSecs) {
 				disconnect(ClientDisconnectionReason.UDP_TIMEOUT, null);
@@ -378,7 +384,7 @@ class SysUdpClient extends BaseUdpSocketClient {
 			}
 
 			// Sentinel: empty bytes wakes up blocking writeLoop
-			outPacketQ.push(Bytes.alloc(0));
+			outPacketQ.add(Bytes.alloc(0));
 		} catch (ex:Exception) {
 			log.warn("Error closing UDP socket: " + ex.message);
 		}
