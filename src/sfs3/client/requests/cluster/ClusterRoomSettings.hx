@@ -14,7 +14,7 @@ class ClusterRoomSettings extends RoomSettings
 	private var playerMatchExpression:MatchExpression;
 	private var spectatorMatchExpression:MatchExpression;
 	private var invitationExpiryTime:Int;
-	private var notifyGameStarted:Bool;
+	private var notifyGameStarted:Bool = false;
 	private var invitationParams:ISFSObject;
 	
 	public function new(name:String) 

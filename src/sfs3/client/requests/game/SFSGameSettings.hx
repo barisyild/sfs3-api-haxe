@@ -27,7 +27,7 @@ class SFSGameSettings extends RoomSettings
 	private var spectatorMatchExpression:MatchExpression;
 	private var invitationExpiryTime:Int;
 	private var leaveJoinedLastRoom:Bool;
-	private var notifyGameStarted:Bool;
+	private var notifyGameStarted:Bool = false;
 	private var invitationParams:ISFSObject;
 
 	/**

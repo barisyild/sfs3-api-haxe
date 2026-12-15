@@ -46,14 +46,14 @@ class SFSRoom implements Room
 	private var isGame:Bool;
 	private var isHidden:Bool;
 	private var isJoined:Bool;
-	private var isPasswordProtected:Bool;
+	private var isPasswordProtected:Bool = false;
 	private var isManaged:Bool;
 	private var isAudioStreamingAllowed:Bool;
 	
 	private var variables:SynchronizedMap<String, RoomVariable>;
 	private var userManager:IUserManager;
-	private var _maxUsers:Int;
-	private var _maxSpectators:Int;
+	private var _maxUsers:Int = 0;
+	private var _maxSpectators:Int = 0;
 	private var _userCount:Int; // only for non joined rooms
 	private var specCount:Int; // only for non joined rooms
 	private var roomManager:IRoomManager;

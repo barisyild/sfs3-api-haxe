@@ -11,10 +11,10 @@ package sfs3.client.requests;
 @:expose("SFS3.RoomPermissions")
 class RoomPermissions
 {
-	private var allowNameChange:Bool;
-	private var allowPasswordStateChange:Bool;
-	private var allowPublicMessages:Bool;
-	private var allowResizing:Bool;
+	private var allowNameChange:Bool = false;
+	private var allowPasswordStateChange:Bool = false;
+	private var allowPublicMessages:Bool = false;
+	private var allowResizing:Bool = false;
 
 	/**
 	 * Creates a new <em>RoomPermissions</em> instance. The
