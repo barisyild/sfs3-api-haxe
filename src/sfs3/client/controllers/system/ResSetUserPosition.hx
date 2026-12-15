@@ -91,7 +91,7 @@ class ResSetUserPosition extends BaseResponseHandler
 				if (encodedUser.size() > 5)
 				{
 					var userEntryPos:SFSDataWrapper = encodedUser.get(5);
-					newUser.setAOIEntryPoint(Vec3D.fromArray(cast userEntryPos.getObject()));
+					newUser.setAOIEntryPoint(Vec3D.fromArray(userEntryPos));
 				}
 			}
 		}
@@ -141,7 +141,7 @@ class ResSetUserPosition extends BaseResponseHandler
 				if (encodedItem.size() > 2)
 				{
 					var itemEntryPos:SFSDataWrapper = encodedItem.get(2);
-					(cast newItem:MMOItem).setAOIEntryPoint(Vec3D.fromArray(cast itemEntryPos.getObject()));
+					(cast newItem:MMOItem).setAOIEntryPoint(Vec3D.fromArray(itemEntryPos));
 				}
 			}
 		}
