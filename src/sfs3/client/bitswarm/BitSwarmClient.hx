@@ -394,14 +394,20 @@ class BitSwarmClient implements IBitSwarmClient {
 			#if (flash || js || teavm || lime)
 			haxe.Timer.delay(function() {
 				connect(cfgData);
-				reconState.incCounter();
+
+				// The loop may have ended while connecting
+				if (reconState != null)
+					reconState.incCounter();
 			}, Std.int(connSettings.reconnectionDelayMillis));
 			#else
 			try {
 				Sys.sleep(connSettings.reconnectionDelayMillis / 1000);
 			} catch (e:Dynamic) {};
 			connect(cfgData);
-			reconState.incCounter();
+
+			// The loop may have ended while connecting
+			if (reconState != null)
+				reconState.incCounter();
 			#end
 		}
 		/*
@@ -541,15 +547,26 @@ class BitSwarmClient implements IBitSwarmClient {
 		if (txType == TransportType.TCP) {
 			if (bbClient != null && bbClient.isConnected())
 				bbClient.send(byteData);
-			else
-				getActiveSocketClient().write(byteData);
+			else {
+				// There is no socket between two reconnection attempts
+				var socketClient = getActiveSocketClient();
+				if (socketClient == null)
+					throw new Exception("Can't send request: the connection is not available");
+
+				socketClient.write(byteData);
+			}
 		}
-		// Bypass RDP (used only for initial UDP handshake)
-		else if (txType == TransportType.UDP && !udpClient.isUdpInited())
-			udpClient.write(byteData);
-		// Send via one of the RDP modes
-		else
-			udpClient.write(byteData, txType);
+		else {
+			if (udpClient == null)
+				throw new Exception("Can't send request: the UDP connection is not available");
+
+			// Bypass RDP (used only for initial UDP handshake)
+			if (txType == TransportType.UDP && !udpClient.isUdpInited())
+				udpClient.write(byteData);
+			// Send via one of the RDP modes
+			else
+				udpClient.write(byteData, txType);
+		}
 	}
 
 	public function disconnect(?reason:String = null):Void {
