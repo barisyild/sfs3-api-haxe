@@ -109,9 +109,16 @@ class WebSocketClient extends BaseSocketClient {
 		evtDispatcher.dispatchEvent(new SocketEvent(SocketEvent.Disconnected, params));
 	}
 
+	/*
+	 * Simulates an abrupt disconnection: it is reported as a lost connection, as on the socket clients,
+	 * so that the reconnection (when the Zone supports it) can be tested
+	 */
 	override public function kill():Void {
+		if (socketState != SocketState.Connected)
+			return;
+
 		try {
-			closeSocket();
+			disconnect(ClientDisconnectionReason.UNKNOWN, "Connection closed");
 		} catch (ex:Dynamic) {
 			log.warn("Unexpected WebSocket error: " + Std.string(ex));
 		}
