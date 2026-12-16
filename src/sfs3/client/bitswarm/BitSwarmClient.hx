@@ -274,7 +274,7 @@ class BitSwarmClient implements IBitSwarmClient {
 			}
 			// Nothing else to do, just notify the error at the top level
 			else {
-				notifyConnectionError();
+				notifyConnectionError(evt.getParam(EventParam.ErrorMessage));
 			}
 		}
 	}
@@ -311,14 +311,15 @@ class BitSwarmClient implements IBitSwarmClient {
 			connectBlueBox(cfgData.host, cfgData.useSSL ? cfgData.httpsPort : cfgData.httpPort, cfgData.useSSL);
 		}
 		else
-			notifyConnectionError();
+			notifyConnectionError(evt.getParam(EventParam.ErrorMessage));
 	}
 
 	// ---------------------------------------------------------------------------------------
 
-	private function notifyConnectionError():Void {
+	private function notifyConnectionError(errMessage:String):Void {
 		var params = new PlatformStringMap<Dynamic>();
 		params.set(EventParam.Success, false);
+		params.set(EventParam.ErrorMessage, errMessage != null ? errMessage : "Unexpected error");
 		var bse = new BitSwarmEvent(BitSwarmEvent.CONNECT, params);
 		dispatcher.dispatchEvent(bse);
 	}
@@ -442,7 +443,7 @@ class BitSwarmClient implements IBitSwarmClient {
 
 	// We received an HTTP error event upon connection --> notify failure
 	private function onBBError(evt:ApiEvent):Void {
-		notifyConnectionError();
+		notifyConnectionError(evt.getParam(EventParam.ErrorMessage));
 	}
 
 	// ---------------------------------------------------------------------------------------
