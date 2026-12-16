@@ -261,7 +261,6 @@ class DefaultSFSDataSerializer implements ISFSDataSerializer {
     private function binDecode_LONG(buffer:BytesInput):SFSDataWrapper {
         var hi = readI32(buffer);
         var lo = readI32(buffer);
-        trace(PlatformInt64.make(hi, lo));
         return new SFSDataWrapper(SFSDataType.LONG, PlatformInt64.make(hi, lo));
     }
 

@@ -175,9 +175,6 @@ class SmartFox implements ISmartFox implements IDispatchable {
 		};
 		#end
 
-		Logger.setLevel(LogLevel.DEBUG);
-		Logger.setShowPosition(true);
-
 		this.log = LoggerFactory.getLogger(Type.getClass(this));
 		PORT_VALID_RANGE = 'Valid range is $MIN_PORT_VALUE..$MAX_PORT_VALUE';
 
@@ -604,7 +601,9 @@ class SmartFox implements ISmartFox implements IDispatchable {
 			}
 		}*/
 
-		cfgData.netDebugLevel = NetDebugLevel.PROTOCOL;
+		// The network dumps are written at debug level: asking for them in the configuration turns that level on
+		if (cfgData.netDebugLevel != NetDebugLevel.OFF)
+			Logger.setLevel(LogLevel.DEBUG);
 
 		// Store globally
 		this.cfgData = cfgData;
