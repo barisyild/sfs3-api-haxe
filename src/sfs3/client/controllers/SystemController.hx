@@ -141,6 +141,7 @@ class SystemController extends BaseController
 
     private function getEvtName(id:Int):String
     {
-        return responseHandlers.get(id).name;
+        var handler = responseHandlers.get(id);
+        return handler != null ? handler.name : "Unknown";
     }
 }

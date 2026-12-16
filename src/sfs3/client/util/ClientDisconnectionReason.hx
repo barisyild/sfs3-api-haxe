@@ -70,6 +70,7 @@ class ClientDisconnectionReason
 	 */
     public static function getReason(reasonId:Int):String
     {
-        return reasons[reasonId];
+        // An id that is not in the table must not turn into a manual disconnection
+        return (reasonId >= 0 && reasonId < reasons.length) ? reasons[reasonId] : UNKNOWN;
     }
 }

@@ -7,7 +7,6 @@ import sfs3.client.entities.User;
 import sfs3.client.entities.variables.SFSUserVariable;
 import sfs3.client.entities.variables.UserVariable;
 import sfs3.client.exceptions.SFSException;
-import sfs3.client.entities.data.Set;
 
 /**
  * Aggregates Users from all joined Rooms and always includes the current user (smartFox.mySelf)
@@ -106,13 +105,21 @@ class SFSGlobalUserManager extends SFSUserManager
 			return me != null ? [me] : [];
 		}
 
-		var uniqueUsers = new Set<User>();
+		// A user is listed once, whatever the number of joined Rooms it is in
+		var listedIds = new Map<Int, Bool>();
+		var uniqueUsers = new Array<User>();
 		for (r in joined)
 		{
 			for (u in r.getUserList())
+			{
+				if (listedIds.exists(u.getId()))
+					continue;
+
+				listedIds.set(u.getId(), true);
 				uniqueUsers.push(u);
+			}
 		}
-		return uniqueUsers.toArray();
+		return uniqueUsers;
 	}
 
 	override public function getUserCount():Int

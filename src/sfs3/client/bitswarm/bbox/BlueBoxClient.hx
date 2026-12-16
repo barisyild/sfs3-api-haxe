@@ -194,7 +194,7 @@ class BlueBoxClient implements IDispatchable
 
                 // Activate polling timeout monitor
                 lastPollingTime = Date.now().getTime();
-                timeoutMonitorTask = new Timer(POLL_MONITOR_INTERVAL);
+                timeoutMonitorTask = new Timer(POLL_MONITOR_INTERVAL * 1000);
                 timeoutMonitorTask.run = pollTimeOutMonitorRun;
 
                 // Next polling cycle

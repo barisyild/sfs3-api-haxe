@@ -144,7 +144,7 @@ class SFSBuddyManager implements IBuddyManager
 	public function getMyDisplayName():String
 	{
 		var nickName = getMyNickName();
-		return (nickName != null) ? nickName : sfs.getMySelf().getName();
+		return (nickName != null && nickName.length > 0) ? nickName : sfs.getMySelf().getName();
 	}
 
 	public function setMyVariable(bVar:BuddyVariable):Void
