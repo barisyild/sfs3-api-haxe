@@ -381,8 +381,11 @@ class SmartFox implements ISmartFox implements IDispatchable {
 		if (!isConnected() || mySelf == null)
 			return null;
 
-		var protocol = encryptionComplete ? "https://" : "http://";
-		var port = encryptionComplete ? cfgData.httpsPort : cfgData.httpPort;
+		// A secure WebSocket is encrypted by the transport, without the protocol encryption
+		var secure = encryptionComplete || (cfgData.useSSL && bitSwarm.getConnectionMode() == ConnectionMode.WEBSOCKET);
+
+		var protocol = secure ? "https://" : "http://";
+		var port = secure ? cfgData.httpsPort : cfgData.httpPort;
 		var path = '/${WebServices.BASE_SERVLET}/${WebServices.UPLOAD_MANAGER}?sessHashId=${sessionToken}';
 
 		return '${protocol}${cfgData.host}:${port}${path}';
